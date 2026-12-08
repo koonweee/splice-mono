@@ -857,6 +857,7 @@ function makeTransaction(id: string): Transaction {
       sign: MoneyWithSignSign.negative,
     },
     merchantName: 'Whole Foods Market',
+    merchantDisplayName: 'Whole Foods Market',
     providerTransactionName: 'WHOLE FOODS',
     originalDescription: 'WHOLE FOODS',
     pending: false,

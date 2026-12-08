@@ -151,11 +151,7 @@ export function getMerchantDisplay(transaction: Transaction): MerchantDisplay {
           HIGH_CONFIDENCE.has(counterparty.confidenceLevel)),
     ) ?? null
 
-  const baseMerchant =
-    normalizeText(transaction.merchantName) ??
-    normalizeText(transaction.providerTransactionName) ??
-    normalizeText(transaction.originalDescription) ??
-    '--'
+  const baseMerchant = transaction.merchantDisplayName ?? '--'
 
   const primary =
     marketplace && differsMeaningfully(marketplace.name, baseMerchant)

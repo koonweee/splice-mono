@@ -66,6 +66,7 @@ import {
   GetUserContextOutputSchema,
   InvestmentHoldingsOutputSchema,
   ManualCategorizedExamplesOutputSchema,
+  ListTransactionsOutputSchema,
   PaginatedListOutputSchema,
   PortfolioVisualizationOutputSchema,
   ProjectionAssumptionsOutputSchema,
@@ -126,6 +127,7 @@ const LIST_TRANSACTIONS_DESCRIPTION = [
   'Raw transaction data for targeted merchant queries, largest-transaction lists, custom patterns, or analysis where the cash-flow abstraction is insufficient.',
   'This is not the default for a broad user-facing spending, expense, income, or cash-flow overview; prefer visualize_cash_flow for those questions.',
   'Results use cursor pagination and activityDate, which respects reportingDateOverride when set. Page until pageInfo.hasMore is false before making complete-range claims.',
+  'Use merchantDisplayName for the resolved transaction label. merchantName is the original merchant field and may be null.',
   'All money amounts are major units; always use convertedAmount for cross-currency comparisons.',
 ].join(' ');
 const GET_CASHFLOW_ANALYSIS_DESCRIPTION = [
@@ -574,7 +576,12 @@ export const spliceMcpDefinition = defineServer<SpliceMcpDependencies>()({
           endDate: DateStringSchema.optional(),
           accountIds: z.array(z.string().uuid()).optional(),
           categoryPrimary: z.string().optional(),
-          merchantQuery: z.string().optional(),
+          merchantQuery: z
+            .string()
+            .optional()
+            .describe(
+              'Case-insensitive substring search of merchantDisplayName.',
+            ),
           minAmount: MinorUnitAmountSchema.optional().describe(
             'Exact minimum magnitude in native minor units; use list_transactions.amountFilter for converted major-unit filtering',
           ),
@@ -635,7 +642,9 @@ export const spliceMcpDefinition = defineServer<SpliceMcpDependencies>()({
           merchantQuery: z
             .string()
             .optional()
-            .describe('Case-insensitive fuzzy merchant-name search.'),
+            .describe(
+              'Case-insensitive substring search of merchantDisplayName.',
+            ),
           amountSign: z
             .nativeEnum(MoneySign)
             .optional()
@@ -674,7 +683,7 @@ export const spliceMcpDefinition = defineServer<SpliceMcpDependencies>()({
               'Converted amount filter. Requires currency and is applied to convertedAmount after currency conversion.',
             ),
         },
-        outputSchema: PaginatedListOutputSchema,
+        outputSchema: ListTransactionsOutputSchema,
         requiredScopes: ['splice:read'],
         risk: { kind: 'read' },
       },

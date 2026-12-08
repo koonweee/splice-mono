@@ -1,4 +1,5 @@
 import type { SerializedMoneyWithSign } from '../types/MoneyWithSign';
+import type { Transaction } from '../types/Transaction';
 
 export interface TransactionSurfaceSearchOptions {
   startDate?: string;
@@ -13,11 +14,11 @@ export interface TransactionSurfaceSearchOptions {
   limit?: number;
 }
 
-export interface TransactionSurfaceSearchTransaction {
+export interface TransactionSurfaceSearchTransaction
+  extends Pick<Transaction, 'merchantName' | 'merchantDisplayName'> {
   id: string;
   accountId: string;
   accountName: string;
-  merchantName: string | null;
   pending: boolean;
   activityDate: string;
   reportingDateOverride: string | null;

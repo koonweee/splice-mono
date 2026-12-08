@@ -63,12 +63,18 @@ postgresSuite(
           ],
         );
         await database.query(
-          `INSERT INTO banking_transaction_entity ("activityId",source,"merchantName",pending,"providerPayload") VALUES ($1,'provider',$2,$3,$4::jsonb)`,
+          `INSERT INTO banking_transaction_entity ("activityId",source,"merchantName",pending,"providerPayload","providerTransactionName","originalDescription") VALUES ($1,'provider',$2,$3,$4::jsonb,$5,$6)`,
           [
             id,
-            index % 5 ? `Merchant ${index % 3}` : null,
+            index === 2 || index === 3
+              ? '  '
+              : index % 5
+                ? `Merchant ${index % 3}`
+                : null,
             index % 2 === 0,
             JSON.stringify({ unused: 'x'.repeat(10000) }),
+            index <= 1 ? ' EXAMPLE.COM ' : index === 2 ? '\t\u00a0' : null,
+            index === 2 ? ' Refund_50% ' : index === 3 ? 'RefundX50Y' : null,
           ],
         );
       }
@@ -159,6 +165,36 @@ postgresSuite(
         expect(new Set(found).size).toBe(35);
       },
     );
+
+    it('filters both PWA and MCP rows by the first nonblank merchant label', async () => {
+      const findBoth = async (merchantQuery: string) => {
+        const filters = { merchantQuery, includePending: true };
+        const page = await queries.readPage(userId, {
+          ...filters,
+          pageSize: 100,
+        });
+        const candidates = await queries.readMcpCandidates(
+          userId,
+          filters,
+          undefined,
+          100,
+        );
+        expect(candidates.map((row) => row.id)).toEqual(
+          page.entities.map((row) => row.id),
+        );
+        return candidates;
+      };
+      const fallback = await findBoth('  example.com ');
+      expect(fallback).toHaveLength(1);
+      expect(fallback[0].merchantName).toBeNull();
+      expect(fallback[0].toObject().merchantDisplayName).toBe('EXAMPLE.COM');
+
+      const original = await findBoth('_50%');
+      // The underscores and percent signs are literal, not LIKE wildcards.
+      expect(original).toHaveLength(1);
+      expect(original[0].toObject().merchantDisplayName).toBe('Refund_50%');
+      expect(await findBoth('does_not_exist%')).toHaveLength(0);
+    });
 
     it('rejects cross-user/filter cursors and invalid calendar dates', async () => {
       const first = await queries.readPage(userId, { pageSize: 5 });

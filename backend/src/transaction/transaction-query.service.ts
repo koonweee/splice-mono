@@ -9,6 +9,11 @@ import { EntityManager, Repository, SelectQueryBuilder } from 'typeorm';
 import { CalendarDateSchema, assertDateRange } from '../common/query-bounds';
 import { canonicalMinorUnits } from '../common/exact-money';
 import { TransactionEntity } from './transaction.entity';
+import {
+  MERCHANT_DISPLAY_FIELDS,
+  MERCHANT_DISPLAY_SQL,
+  MERCHANT_DISPLAY_WHITESPACE,
+} from './transaction-merchant-display';
 
 export type TransactionQueryFilters = {
   accountId?: string;
@@ -50,11 +55,9 @@ const BASE_TRANSACTION_FIELDS = [
   'createdAt',
   'updatedAt',
   'source',
-  'merchantName',
+  ...MERCHANT_DISPLAY_FIELDS,
   'pending',
   'pendingTransactionId',
-  'providerTransactionName',
-  'originalDescription',
   'accountOwner',
   'logoUrl',
   'website',
@@ -83,7 +86,7 @@ const MCP_FIELDS = new Set([
   'createdAt',
   'updatedAt',
   'source',
-  'merchantName',
+  ...MERCHANT_DISPLAY_FIELDS,
   'pending',
   'authorizedDate',
   'authorizedDatetime',
@@ -228,10 +231,10 @@ export class TransactionQueryService {
       });
     const merchant = filters.merchantQuery?.trim();
     if (merchant)
-      query.andWhere(
-        'transaction."merchantName" ILIKE :merchant ESCAPE \'\\\'',
-        { merchant: `%${merchant.replace(/[\\%_]/g, '\\$&')}%` },
-      );
+      query.andWhere(`${MERCHANT_DISPLAY_SQL} ILIKE :merchant ESCAPE '\\'`, {
+        merchant: `%${merchant.replace(/[\\%_]/g, '\\$&')}%`,
+        merchantDisplayWhitespace: MERCHANT_DISPLAY_WHITESPACE,
+      });
     if (filters.minAmount !== undefined)
       query.andWhere('activity."amountAmount" >= :minAmount', {
         minAmount: canonicalMinorUnits(filters.minAmount),

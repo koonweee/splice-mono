@@ -463,7 +463,7 @@ describe('Splice MCP App runtime integration', () => {
       structuredContent: {
         data: Array.from({ length: 7 }, (_, index) => ({
           activityDate: `2026-04-${String(index + 1).padStart(2, '0')}`,
-          merchantName: `Merchant ${index + 1}`,
+          merchantDisplayName: `Merchant ${index + 1}`,
           convertedAmount: mcpMoney(index + 1, 'negative'),
           accountId: `private-account-${index + 1}`,
         })),
@@ -680,7 +680,7 @@ describe('Splice MCP App runtime integration', () => {
     );
     resolveHelper?.({
       structuredContent: {
-        data: [{ merchantName: 'Private Late Helper Result' }],
+        data: [{ merchantDisplayName: 'Private Late Helper Result' }],
       },
     });
     await flushPromises();
@@ -751,7 +751,9 @@ describe('Splice MCP App runtime integration', () => {
       structuredContent: {
         data: [
           {
-            merchantName: 'Focused Test Merchant',
+            merchantName: null,
+            merchantDisplayName: 'Focused Test Merchant',
+            originalDescription: 'Do not display this raw description',
             activityDate: '2026-04-10',
             convertedAmount: mcpMoney(50, 'negative'),
           },
@@ -760,6 +762,7 @@ describe('Splice MCP App runtime integration', () => {
     });
     await flushPromises();
     expect(harness.html()).toContain('Focused Test Merchant');
+    expect(harness.html()).not.toContain('Do not display this raw description');
     expect(harness.html()).toContain('Top spending categories');
     expect(harness.updateModelContext).not.toHaveBeenCalled();
   });

@@ -19,6 +19,7 @@ import type {
   TransactionSource,
 } from '../types/Transaction';
 import { getTransactionActivityDate } from './transaction-date';
+import { getMerchantDisplayName } from './transaction-merchant-display';
 
 @Entity()
 @Index('UQ_banking_transaction_activity', ['activityId'], { unique: true })
@@ -305,6 +306,7 @@ export class BankingTransactionEntity extends TimestampedEntity {
       amount: this.amount.toMoneyWithSign(),
       accountId: this.accountId,
       merchantName: this.merchantName,
+      merchantDisplayName: getMerchantDisplayName(this),
       providerTransactionName: this.providerTransactionName,
       originalDescription: this.originalDescription,
       pending: this.pending,
