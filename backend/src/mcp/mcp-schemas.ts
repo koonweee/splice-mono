@@ -7,6 +7,7 @@ import {
 } from '../common/exact-money';
 import { CalendarDateSchema } from '../common/query-bounds';
 import { MoneySign } from '../types/MoneyWithSign';
+import { TransactionSchema } from '../types/Transaction';
 
 const DateStringSchema = CalendarDateSchema;
 const McpAmountSchema = z
@@ -121,11 +122,16 @@ export const BalanceHistoryOutputSchema = z
   })
   .passthrough();
 
+const TransactionMerchantOutputSchema = TransactionSchema.pick({
+  merchantName: true,
+  merchantDisplayName: true,
+}).passthrough();
+
 export const SearchTransactionsOutputSchema = z
   .object({
     matchedCount: z.number().optional(),
     truncated: z.boolean().optional(),
-    transactions: z.array(z.unknown()).optional(),
+    transactions: z.array(TransactionMerchantOutputSchema).optional(),
   })
   .passthrough();
 
@@ -136,6 +142,10 @@ export const PaginatedListOutputSchema = z
     query: McpQuerySchema.optional(),
   })
   .passthrough();
+
+export const ListTransactionsOutputSchema = PaginatedListOutputSchema.extend({
+  data: z.array(TransactionMerchantOutputSchema),
+});
 
 export const BalanceSnapshotsOutputSchema = z
   .object({

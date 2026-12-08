@@ -1024,6 +1024,7 @@ export class TransactionService extends OwnedCrudService<
         accountId: transaction.accountId,
         accountName: transaction.accountName ?? 'Account',
         merchantName: transaction.merchantName,
+        merchantDisplayName: transaction.merchantDisplayName,
         pending: transaction.pending,
         activityDate: transaction.activityDate,
         reportingDateOverride: transaction.reportingDateOverride,

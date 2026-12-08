@@ -72,6 +72,7 @@ function makeTransaction(
     },
     accountId: overrides.accountId ?? 'acct-1',
     merchantName: overrides.merchantName ?? 'Coffee Shop',
+    merchantDisplayName: overrides.merchantName ?? 'Coffee Shop',
     providerTransactionName: overrides.providerTransactionName ?? null,
     originalDescription: overrides.originalDescription ?? null,
     pending: overrides.pending ?? false,

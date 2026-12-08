@@ -58,6 +58,8 @@ export const TransactionSchema = registerSchema(
       accountId: z.string().uuid(),
       /** Merchant name (e.g., "Starbucks") */
       merchantName: z.string().nullable(),
+      /** Resolved label: merchant name, provider transaction name, or original description */
+      merchantDisplayName: z.string().nullable(),
       /** Provider's raw transaction name/description */
       providerTransactionName: z.string().nullable(),
       /** Original transaction description from the financial institution */

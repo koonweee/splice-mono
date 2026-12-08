@@ -413,6 +413,7 @@ function makeTransaction(
     },
     accountId: 'account-1',
     merchantName: overrides.merchantName ?? 'Store',
+    merchantDisplayName: overrides.merchantName ?? 'Store',
     providerTransactionName: null,
     originalDescription: null,
     pending: false,

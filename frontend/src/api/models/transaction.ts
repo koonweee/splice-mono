@@ -23,6 +23,8 @@ export interface Transaction {
   /** @nullable */
   merchantName: string | null
   /** @nullable */
+  merchantDisplayName: string | null
+  /** @nullable */
   providerTransactionName: string | null
   /** @nullable */
   originalDescription: string | null

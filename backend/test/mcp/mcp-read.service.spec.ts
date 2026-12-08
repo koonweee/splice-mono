@@ -346,6 +346,44 @@ describe('McpReadService', () => {
     ).rejects.toThrow('cursor');
   });
 
+  it.each([
+    [' Merchant ', 'BANK NAME', 'DESCRIPTION', 'Merchant'],
+    [null, '  EXAMPLE.COM  ', 'DESCRIPTION', 'EXAMPLE.COM'],
+    [' ', '\t', '  STATEMENT NAME  ', 'STATEMENT NAME'],
+    [null, '', ' ', null],
+  ])(
+    'uses the same merchant display name as the REST transaction',
+    async (
+      merchantName,
+      providerTransactionName,
+      originalDescription,
+      expected,
+    ) => {
+      const row = buildTransaction({
+        categoryPrimary: null,
+        categoryDetailed: null,
+      });
+      Object.assign(row, {
+        merchantName,
+        providerTransactionName,
+        originalDescription,
+      });
+      queryBuilder.getMany.mockResolvedValue([row]);
+
+      const { data } = await service.listTransactions('user-1', {
+        reportingCurrency: 'USD',
+      });
+
+      expect(row.toObject().merchantDisplayName).toBe(expected);
+      expect(data[0]).toMatchObject({
+        merchantName,
+        merchantDisplayName: expected,
+      });
+      expect(data[0]).not.toHaveProperty('providerTransactionName');
+      expect(data[0]).not.toHaveProperty('originalDescription');
+    },
+  );
+
   it('exposes provider category hint as guidance', async () => {
     queryBuilder.getMany.mockResolvedValue([
       buildTransaction({

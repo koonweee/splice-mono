@@ -47,7 +47,9 @@ import {
   getTransactionActivityDate,
   TRANSACTION_ACTIVITY_DATE_EXPRESSION,
 } from '../transaction/transaction-date';
+import { getMerchantDisplayName } from '../transaction/transaction-merchant-display';
 import { TransactionEntity } from '../transaction/transaction.entity';
+import type { Transaction } from '../types/Transaction';
 import { AnalysisRuleService } from '../analysis-rule/analysis-rule.service';
 import { TransactionCategorizationService } from '../transaction-categorization/categorization-rule.service';
 import { CategorizationRuleRecommendationService } from '../transaction-categorization/recommendations/categorization-rule-recommendation.service';
@@ -128,11 +130,11 @@ export interface McpListTransactionsOptions {
   amountFilter?: McpAmountFilter;
 }
 
-export interface McpTransaction {
+export interface McpTransaction
+  extends Pick<Transaction, 'merchantName' | 'merchantDisplayName'> {
   id: string;
   accountId: string;
   accountName: string;
-  merchantName: string | null;
   pending: boolean;
   activityDate: string;
   reportingDateOverride: string | null;
@@ -1334,6 +1336,7 @@ export class McpReadService {
         transaction.account?.name ??
         'Account',
       merchantName: transaction.merchantName,
+      merchantDisplayName: getMerchantDisplayName(transaction),
       pending: transaction.pending,
       activityDate: this.getActivityDate(transaction),
       reportingDateOverride: transaction.reportingDateOverride,
