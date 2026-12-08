@@ -60,8 +60,7 @@ export interface CashFlowPresentation {
 export interface CashFlowTransaction {
   readonly [key: string]: unknown;
   readonly activityDate?: string;
-  readonly merchantName?: string | null;
-  readonly originalDescription?: string | null;
+  readonly merchantDisplayName?: string | null;
   readonly amount?: CashFlowMoney;
   readonly convertedAmount?: CashFlowMoney;
 }

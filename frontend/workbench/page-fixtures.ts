@@ -51,6 +51,7 @@ const base: Transaction = {
   accountId: 'cash',
   accountName: 'Everyday account',
   merchantName: 'Example grocery store',
+  merchantDisplayName: 'Example grocery store',
   providerTransactionName: null,
   originalDescription: 'Weekly groceries',
   pending: false,
@@ -88,6 +89,7 @@ export const fixtureTransactions: Array<Transaction> = [
     id: 'salary',
     amount: money('550000'),
     merchantName: 'Example employer',
+    merchantDisplayName: 'Example employer',
     categoryId: 'income',
     category: fixtureCategories[2],
   },
@@ -96,6 +98,8 @@ export const fixtureTransactions: Array<Transaction> = [
     id: 'travel-transaction',
     amount: money('105025', 'negative'),
     merchantName:
+      'An international accommodation merchant with a long display name',
+    merchantDisplayName:
       'An international accommodation merchant with a long display name',
     categoryId: 'travel',
     category: fixtureCategories[1],
@@ -108,6 +112,7 @@ export const fixtureTransactions: Array<Transaction> = [
     source: 'provider',
     amount: money('0'),
     merchantName: null,
+    merchantDisplayName: 'Zero value fixture transaction',
     categoryId: null,
     category: null,
     originalDescription: 'Zero value fixture transaction',

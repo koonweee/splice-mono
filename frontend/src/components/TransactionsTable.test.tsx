@@ -196,6 +196,19 @@ describe('TransactionsTable', () => {
     ).toBeNull()
   })
 
+  it('renders the resolved merchant label from the backend without a normalized merchant', () => {
+    renderTable([
+      {
+        ...makeTransaction({ category: foodCategory }),
+        merchantName: null,
+        merchantDisplayName: 'EXAMPLE.COM',
+        originalDescription: 'Card refund',
+      },
+    ])
+
+    expect(screen.getByText('EXAMPLE.COM')).toBeTruthy()
+  })
+
   it('keeps hook order stable when a provider hint disappears after categorization', () => {
     const uncategorizedTransaction = makeTransaction({
       id: 'txn-with-provider-hint',
@@ -485,6 +498,7 @@ function makeTransaction(
     },
     accountId: 'account-1',
     merchantName: params.merchantName ?? 'Store',
+    merchantDisplayName: params.merchantName ?? 'Store',
     providerTransactionName: null,
     originalDescription: null,
     pending: false,

@@ -512,9 +512,7 @@ import {
             );
             return (
               '<li><span class="transaction-copy"><strong>' +
-              escapeHtml(
-                row.merchantName || row.originalDescription || 'Transaction',
-              ) +
+              escapeHtml(row.merchantDisplayName ?? 'Transaction') +
               '</strong><small>' +
               escapeHtml(row.activityDate || '') +
               '</small></span><span class="transaction-amount">' +
