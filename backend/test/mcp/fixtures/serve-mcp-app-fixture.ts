@@ -333,6 +333,7 @@ function fixtureTransaction(
     id,
     activityDate,
     merchantName,
+    merchantDisplayName: merchantName,
     originalDescription: `${merchantName} fixture purchase`,
     amount: {
       money: { amount: String(amount), currency },
