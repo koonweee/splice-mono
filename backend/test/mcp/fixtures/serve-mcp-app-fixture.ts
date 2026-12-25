@@ -767,6 +767,7 @@ async function main(): Promise<void> {
     mcpCategorizationService as never,
     transactionAnalysisService as never,
     {} as never,
+    {} as never,
     logger as never,
   );
   const config: EnabledMcpRuntimeConfig = {

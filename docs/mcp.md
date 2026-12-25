@@ -7,7 +7,7 @@ Splice exposes one public, stateless Streamable HTTP MCP resource at
 uses Auth0 OAuth access tokens; a Splice personal access token is valid only for
 ordinary REST API automation and must not be used with MCP.
 
-Every read requires `splice:read`. The two real writes require `splice:write`.
+Every read requires `splice:read`. Mutation tools require `splice:write`.
 Tool annotations give compatible clients risk and confirmation hints, but they
 are not authorization and do not guarantee a confirmation prompt. OAuth scope
 checks, authenticated-user ownership, domain validation, and categorization
@@ -108,7 +108,7 @@ For each ChatGPT developer-mode plugin instance:
    authorization request should include `openid`, `email`, `offline_access`,
    `splice:read`, and `splice:write`, PKCE S256, and the exact MCP resource.
 5. Open the plugin in ChatGPT and select **Refresh**. Confirm that ChatGPT
-   discovers exactly 36 tools before testing a prompt.
+   discovers exactly 37 tools before testing a prompt.
 6. Change the Splice app/plugin permission mode so mutating actions are allowed
    or require an explicit prompt. The **Allow low-risk actions** mode is
    sufficient for reads and previews but may prevent ChatGPT from dispatching
@@ -206,12 +206,15 @@ listener-specific values and remain disabled.
 
 ## Capability and safety contract
 
-The server exposes 36 tools. All return validated `structuredContent` and a
+The server exposes 37 tools. All return validated `structuredContent` and a
 JSON-equivalent text fallback.
 
 - Context, accounts, balances, and transactions: `get_user_context`,
   `get_accounts_snapshot`, `get_balance_history`, `get_balance_change_attribution`, `list_balance_snapshots`,
   `list_transactions`, `search_transactions`, and `list_categories`.
+- Manual balance update: `set_manual_account_balance` is a direct, idempotent
+  same-day native balance record update protected by `splice:write`. It does
+  not create a transaction or move money.
 - Historical investment evidence: `list_holdings_snapshot_dates` and
   `get_historical_valuation_evidence`.
 - Cash flow and rule context: `get_cashflow_analysis`,
@@ -269,8 +272,8 @@ Shared service contracts and release implications are documented in
 [the query guide](../backend/docs/shared-query-services.md) and
 [release notes](../backend/docs/backend-query-release-notes.md).
 
-The 27 non-mutating tools require `splice:read`. The five categorization writes
-require `splice:write`. Every write must receive the matching preview token
+Read tools require `splice:read`; mutations require `splice:write`.
+Categorization rule mutations must receive the matching preview token
 produced for the authenticated user and exact normalized input. Rule edits and
 status changes also bind the preview to the rule's integer `revision`, so
 stale, mismatched, concurrent, or cross-user changes are rejected. Tokens are
@@ -693,7 +696,7 @@ or stack configuration change.
 2. Promote only the reviewed `main` revision through the protected `main` to
    `deploy` workflow. Confirm the reviewed image is healthy on `splice-app-sf`;
    do not restart or reconfigure unrelated replicas.
-3. Through an authenticated production MCP client, confirm exactly 36 tools,
+3. Through an authenticated production MCP client, confirm exactly 37 tools,
    `visualize_portfolio` exactly once, no `show_portfolio_viewer`, and linkage
    to `ui://splice/portfolio/v3.html`. Read the resource and verify
    `splice:read`, canonical domain/CSP/border metadata, HTML MIME type, strict
@@ -833,7 +836,7 @@ database change.
    `deploy` workflow. Confirm the exact reviewed image is healthy on
    `splice-app-sf`; do not restart or reconfigure unrelated replicas.
 3. Use the existing OAuth-capable deterministic client to initialize production
-   and confirm exactly 36 tools. Discovery must contain
+   and confirm exactly 37 tools. Discovery must contain
    `visualize_cash_flow` once, omit `show_cashflow_explorer`, and link the tool
    to `ui://splice/cash-flow/v3.html`. Read that resource and verify
    `splice:read`, canonical widget origin/CSP/border metadata, HTML MIME type,
@@ -1137,7 +1140,7 @@ revisions, image digests, and ChatGPT client metadata for a later rollout.
 
 8. Use MCP Inspector or another deterministic OAuth-capable client before
    ChatGPT. Log in with the allowed Google account, initialize, confirm exactly
-   36 tools, read the guide/resource and one prompt, call a representative read,
+   37 tools, read the guide/resource and one prompt, call a representative read,
    complete projection input-required/resume, and verify an App result plus its
    structured fallback. Use a controlled categorization sample to preview and
    execute creation, edit, archive/restore, and historical application,
@@ -1149,7 +1152,7 @@ revisions, image digests, and ChatGPT client metadata for a later rollout.
    not contain bearer tokens, subjects or other claims, arguments, structured
    results, internal errors, or financial values.
 10. Connect ChatGPT only after the deterministic smoke passes. Refresh plugin
-    metadata, confirm 36 tools, attach Splice to a new supported Work
+    metadata, confirm 37 tools, attach Splice to a new supported Work
     conversation, set its permission mode to allow or prompt for mutating
     actions rather than **Allow low-risk actions**, and verify OAuth login,
     visible scopes/annotations, one read, and one previewed write. A Finance or
@@ -1194,6 +1197,36 @@ After a full cutover rollback, confirm the public MCP hostname no longer reaches
 the failed listener and record whether DNS should remain for a retry or be
 removed. An App-metadata-only rollback keeps that hostname live. Never point
 `splice-mcp.kw0.dev` at the API-origin PAT service as a compatibility path.
+
+### Manual account balance updates
+
+Use `set_manual_account_balance` only for an explicitly authorized,
+externally verified current balance. Discover the account ID, native
+`currentBalance.currency`, and `manualBalanceEditable` in
+`get_accounts_snapshot`. Pass exact nonnegative decimal text in major
+units and a separate sign:
+
+```json
+{
+  "accountId": "<existing-manual-account-uuid>",
+  "amount": "123.45",
+  "currency": "SGD",
+  "sign": "positive"
+}
+```
+
+The authenticated owner and `splice:write` are required. Linked,
+provider-owned, archived, holdings-valued, or other users' accounts
+are rejected. An amount must be representable in the existing native
+currency, whose code cannot change. Positive liability balances represent
+debt, following the existing account balance convention. The write reuses
+the manual account balance update path (including its available-balance
+rules), which emits the normal event for the user's local-date snapshot
+upsert; repeated observations on the same date update one snapshot instead
+of creating duplicate rows. The tool changes neither metadata nor
+transactions, and has no authority to move funds. Verify the returned
+current balance and, when necessary, check the asynchronously recorded
+snapshot with `list_balance_snapshots`.
 
 ### Direct transaction category updates
 
