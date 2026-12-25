@@ -731,6 +731,45 @@ describe('AccountService', () => {
       );
     });
 
+    it('rejects a different native currency for MCP balance updates', async () => {
+      const entity = AccountEntity.fromDto(
+        mockCreateManualAccountDto,
+        mockUserId,
+      );
+      mockRepository.findOne.mockResolvedValue(entity);
+      await expect(
+        service.updateManualBalance(
+          'manual-id',
+          mockUserId,
+          {
+            money: { currency: 'SGD', amount: '75000' },
+            sign: MoneySign.POSITIVE,
+          },
+          { nativeBalanceOnly: true },
+        ),
+      ).rejects.toThrow('Balance currency must match');
+      expect(mockRepository.save).not.toHaveBeenCalled();
+      expect(mockEventEmitter.emit).not.toHaveBeenCalled();
+    });
+
+    it('rejects an unlinked record with a provider account ID for MCP balance updates', async () => {
+      const entity = AccountEntity.fromDto(
+        {
+          ...mockCreateManualAccountDto,
+          externalAccountId: 'provider-account-id',
+        },
+        mockUserId,
+      );
+      mockRepository.findOne.mockResolvedValue(entity);
+      await expect(
+        service.updateManualBalance('manual-id', mockUserId, newBalance, {
+          nativeBalanceOnly: true,
+        }),
+      ).rejects.toThrow('Provider-owned accounts');
+      expect(mockRepository.save).not.toHaveBeenCalled();
+      expect(mockEventEmitter.emit).not.toHaveBeenCalled();
+    });
+
     it('should zero available balance for investment accounts', async () => {
       const investmentAccountDto = {
         ...mockCreateManualAccountDto,

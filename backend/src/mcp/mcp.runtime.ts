@@ -10,6 +10,7 @@ import {
 } from '@koonweee/mcp-kit/auth0';
 import { serveNode, type RunningNodeMcpServer } from '@koonweee/mcp-kit/node';
 import { Logger } from 'nestjs-pino';
+import { AccountService } from '../account/account.service';
 import { AccountsSurfaceService } from '../account/accounts-surface.service';
 import { BalanceHistorySurfaceService } from '../balance-query/balance-history-surface.service';
 import { TransactionAnalysisService } from '../transaction-analysis/transaction-analysis.service';
@@ -45,6 +46,7 @@ export class SpliceMcpRuntimeService {
     private readonly mcpCategorizationService: McpCategorizationService,
     private readonly transactionAnalysisService: TransactionAnalysisService,
     private readonly mcpTransactionCategoriesService: McpTransactionCategoriesService,
+    private readonly accountService: AccountService,
     private readonly logger: Logger,
   ) {}
 
@@ -106,6 +108,7 @@ export class SpliceMcpRuntimeService {
           mcpTransactionCategoriesService: this.mcpTransactionCategoriesService,
           userService: this.userService,
           accountsSurfaceService: this.accountsSurfaceService,
+          accountService: this.accountService,
           balanceHistorySurfaceService: this.balanceHistorySurfaceService,
           transactionsSurfaceService: this.transactionsSurfaceService,
           mcpReadService: this.mcpReadService,

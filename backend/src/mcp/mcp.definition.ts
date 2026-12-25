@@ -6,6 +6,8 @@ import {
 import {
   DecimalAmountSchema,
   MinorUnitAmountSchema,
+  MoneyWithSign,
+  getDecimalPlaces,
 } from '../types/MoneyWithSign';
 import {
   defineServer,
@@ -34,6 +36,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { z } from 'zod';
+import type { AccountService } from '../account/account.service';
 import type { AccountsSurfaceService } from '../account/accounts-surface.service';
 import type { BalanceHistorySurfaceService } from '../balance-query/balance-history-surface.service';
 import type { TransactionAnalysisService } from '../transaction-analysis/transaction-analysis.service';
@@ -48,6 +51,7 @@ import { APP_RESOURCES, MCP_APP_RESOURCES, appToolResult } from './mcp-apps';
 import {
   ApplyCategorizationRuleOutputSchema,
   AccountsSnapshotOutputSchema,
+  SetManualAccountBalanceOutputSchema,
   BalanceHistoryOutputSchema,
   BalanceSnapshotsOutputSchema,
   BalanceAttributionOutputSchema,
@@ -91,6 +95,7 @@ export interface SpliceMcpDependencies {
   readonly userId: string;
   readonly userService: UserService;
   readonly accountsSurfaceService: AccountsSurfaceService;
+  readonly accountService: AccountService;
   readonly balanceHistorySurfaceService: BalanceHistorySurfaceService;
   readonly transactionsSurfaceService: TransactionsSurfaceService;
   readonly mcpReadService: McpReadService;
@@ -360,6 +365,7 @@ function createSpliceTool<
 export const SPLICE_MCP_TOOL_NAMES = [
   'get_user_context',
   'get_accounts_snapshot',
+  'set_manual_account_balance',
   'get_balance_history',
   'get_balance_change_attribution',
   'list_holdings_snapshot_dates',
@@ -438,7 +444,7 @@ export const spliceMcpDefinition = defineServer<SpliceMcpDependencies>()({
       {
         title: 'Get Accounts Snapshot',
         description:
-          'Get current Splice account records, institutions, groupings, effective native balances (current expected-value/tax assumptions), base currentBalance and percentage settings, and explicit reporting balances with FX coverage. fxReferenceDate uses the current UTC date; these account records are not historical snapshots. Missing FX leaves reportingBalance null while preserving native evidence. Use balance history or attribution for historical values.',
+          'Get current Splice account records, institutions, groupings, effective native balances (current expected-value/tax assumptions), base currentBalance and percentage settings, and explicit reporting balances with FX coverage. fxReferenceDate uses the current UTC date; these account records are not historical snapshots. manualBalanceEditable identifies active manually maintained balance-valued accounts eligible for set_manual_account_balance. Missing FX leaves reportingBalance null while preserving native evidence. Use balance history or attribution for historical values.',
         inputSchema: {},
         outputSchema: AccountsSnapshotOutputSchema,
         requiredScopes: ['splice:read'],
@@ -450,6 +456,68 @@ export const spliceMcpDefinition = defineServer<SpliceMcpDependencies>()({
             dependencies.userId,
           ),
         ),
+    ),
+
+    createSpliceTool(
+      'set_manual_account_balance',
+      {
+        title: 'Set Manual Account Balance',
+        description:
+          'Record an externally verified current balance for one existing manually tracked account. This only updates Splice records; it never moves money or contacts a bank. Discover accountId, currentBalance.currency and manualBalanceEditable with get_accounts_snapshot. Requires explicit user authorization and splice:write. Linked, provider-owned, archived, unowned and holdings-valued accounts are rejected. Currency must match the existing native account currency. Supply an exact nonnegative major-unit decimal string and sign, not a converted or valuation-adjusted balance. Positive credit/loan balances represent debt. Uses the existing manual balance update path and its daily user-timezone snapshot upsert; repeated observations on the same local date update that snapshot rather than adding duplicate history. No historical date, currency change, transaction creation, account creation, or metadata change is supported.',
+        inputSchema: {
+          accountId: UuidSchema.describe(
+            'Existing manually tracked account ID.',
+          ),
+          amount: DecimalAmountSchema.refine(
+            (value) => !value.startsWith('-'),
+            {
+              message: 'Supply a nonnegative magnitude and separate sign',
+            },
+          ).describe(
+            'Exact magnitude in major units (e.g. "123.45"), without currency symbols.',
+          ),
+          currency: CurrencySchema.describe(
+            'Existing native currency (e.g. SGD).',
+          ),
+          sign: z
+            .nativeEnum(MoneySign)
+            .describe(
+              'Existing account balance sign convention; positive debt for liabilities.',
+            ),
+        },
+        outputSchema: SetManualAccountBalanceOutputSchema,
+        requiredScopes: ['splice:write'],
+        risk: { kind: 'mutating', idempotent: true },
+      },
+      async (input, dependencies) => {
+        const fraction = input.amount.split('.')[1]?.replace(/0+$/, '') ?? '';
+        if (fraction.length > getDecimalPlaces(input.currency)) {
+          throw new BadRequestException(
+            'Amount has more precision than the account currency supports',
+          );
+        }
+        let balance: ReturnType<MoneyWithSign['toSerialized']>;
+        try {
+          balance = MoneyWithSign.fromMajorUnit(
+            input.currency,
+            input.amount,
+            input.sign,
+          ).toSerialized();
+        } catch {
+          throw new BadRequestException('Balance exceeds the supported amount');
+        }
+        const account = await dependencies.accountService.updateManualBalance(
+          input.accountId,
+          dependencies.userId,
+          balance,
+          { nativeBalanceOnly: true },
+        );
+        return toolResult({
+          accountId: account.id,
+          currentBalance: account.currentBalance,
+          availableBalance: account.availableBalance,
+        });
+      },
     ),
 
     createSpliceTool(
