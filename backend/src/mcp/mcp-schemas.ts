@@ -61,6 +61,7 @@ export const AccountsSnapshotOutputSchema = z
     accounts: z.array(
       z
         .object({
+          manualBalanceEditable: z.boolean().optional(),
           reportingBalance: McpMoneySchema.nullable().optional(),
           reportingCoverage: z.enum(['available', 'missing_fx']).optional(),
           exchangeRate: RateWithSourceSchema.nullable().optional(),
@@ -69,6 +70,12 @@ export const AccountsSnapshotOutputSchema = z
     ),
   })
   .passthrough();
+
+export const SetManualAccountBalanceOutputSchema = z.object({
+  accountId: z.string().uuid(),
+  currentBalance: McpMoneySchema,
+  availableBalance: McpMoneySchema,
+});
 
 export const BalanceEndpointOutputSchema = z.object({
   date: DateStringSchema,

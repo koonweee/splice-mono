@@ -87,6 +87,7 @@ async function startRuntime(
     }),
   };
   const accountsSurfaceService = { getAccountsSnapshot: jest.fn() };
+  const accountService = { updateManualBalance: jest.fn() };
   const balanceHistorySurfaceService = {
     getBalanceHistorySummary: jest.fn(),
     getBalanceChangeAttribution: jest.fn(),
@@ -136,6 +137,7 @@ async function startRuntime(
     mcpCategorizationService as never,
     transactionAnalysisService as never,
     {} as never,
+    accountService as never,
     logger as never,
   );
   const config: EnabledMcpRuntimeConfig = {
@@ -160,6 +162,7 @@ async function startRuntime(
     logger,
     userService,
     accountsSurfaceService,
+    accountService,
     balanceHistorySurfaceService,
     transactionsSurfaceService,
     mcpReadService,
@@ -188,6 +191,7 @@ describe('SpliceMcpRuntimeService', () => {
   it('keeps the standalone listener opt-in and close idempotent', async () => {
     const logger = { log: jest.fn(), error: jest.fn() };
     const runtime = new SpliceMcpRuntimeService(
+      {} as never,
       {} as never,
       {} as never,
       {} as never,
@@ -237,6 +241,62 @@ describe('SpliceMcpRuntimeService', () => {
     );
     expect(harness.userService.findOne).toHaveBeenCalledWith(USER_ID);
     await client.close();
+  });
+
+  it('requires write scope and uses the authenticated owner for manual balance updates over HTTP', async () => {
+    const harness = await trackedRuntime();
+    const args = {
+      accountId: '11111111-1111-4111-8111-111111111111',
+      amount: '42.50',
+      currency: 'SGD',
+      sign: 'positive',
+    };
+    const balance = {
+      money: { amount: '4250', currency: 'SGD' },
+      sign: 'positive',
+    };
+    harness.accountService.updateManualBalance.mockResolvedValue({
+      id: args.accountId,
+      currentBalance: balance,
+      availableBalance: balance,
+    });
+    for (const scope of ['splice:read', 'splice:read splice:write']) {
+      const token = await harness.authority.sign({
+        subject: 'google-oauth2|google-123',
+        scope,
+      });
+      const { client, transport } = clientFor(harness.url, token);
+      await client.connect(transport);
+      try {
+        const result = await client.callTool({
+          name: 'set_manual_account_balance',
+          arguments: { ...args, userId: 'attacker-controlled-user-id' },
+        });
+        if (scope === 'splice:read') {
+          expect(result.isError).toBe(true);
+          expect(
+            harness.accountService.updateManualBalance,
+          ).not.toHaveBeenCalled();
+        } else {
+          expect(result.isError).not.toBe(true);
+          expect(result.structuredContent).toMatchObject({
+            accountId: args.accountId,
+            currentBalance: {
+              amount: '42.5',
+              currency: 'SGD',
+              sign: 'positive',
+            },
+          });
+          expect(
+            harness.accountService.updateManualBalance,
+          ).toHaveBeenCalledWith(args.accountId, USER_ID, balance, {
+            nativeBalanceOnly: true,
+          });
+        }
+      } finally {
+        await client.close();
+      }
+    }
   });
 
   it('discovers and executes new typed evidence tools over authenticated HTTP', async () => {
@@ -943,6 +1003,7 @@ describe('SpliceMcpRuntimeService', () => {
     });
     const logger = { log: jest.fn(), error: jest.fn() };
     const runtime = new SpliceMcpRuntimeService(
+      {} as never,
       {} as never,
       {} as never,
       {} as never,

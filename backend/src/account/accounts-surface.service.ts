@@ -25,6 +25,7 @@ export interface AccountsSurfaceAccount {
   grouping: AccountGrouping;
   groupingLabel: string;
   institutionName: string | null;
+  manualBalanceEditable: boolean;
   balance: SerializedMoneyWithSign;
   currentBalance: SerializedMoneyWithSign;
   expectedValuePercent: string;
@@ -144,6 +145,11 @@ export class AccountsSurfaceService {
       grouping,
       groupingLabel: getAccountGroupingLabel(grouping),
       institutionName: account.bankLink?.institutionName ?? null,
+      manualBalanceEditable:
+        !account.bankLinkId &&
+        !account.externalAccountId &&
+        !account.archivedAt &&
+        account.valuationMode === 'balance',
       balance,
       currentBalance: account.currentBalance,
       expectedValuePercent: account.expectedValuePercent ?? '100',

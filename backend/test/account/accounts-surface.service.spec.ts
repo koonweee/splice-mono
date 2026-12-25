@@ -24,6 +24,7 @@ const createMockAccount = (
   },
   type: 'depository',
   subType: 'checking',
+  valuationMode: 'balance',
   externalAccountId: null,
   bankLinkId: null,
   bankLink: {
@@ -64,6 +65,20 @@ describe('AccountsSurfaceService', () => {
 
   afterEach(() => {
     jest.clearAllMocks();
+  });
+
+  it('identifies only eligible manually balanced accounts', async () => {
+    mockAccountService.findAll.mockResolvedValue([
+      createMockAccount({ bankLink: null }),
+      createMockAccount({ bankLinkId: 'linked' }),
+      createMockAccount({ externalAccountId: 'provider' }),
+      createMockAccount({ valuationMode: 'holdings' }),
+      createMockAccount({ archivedAt: new Date() }),
+    ]);
+    const result = await service.getAccountsSnapshot(mockUserId);
+    expect(
+      result.accounts.map((account) => account.manualBalanceEditable),
+    ).toEqual([true, false, false, false, false]);
   });
 
   it('surfaces raw and display account labels with grouped summaries', async () => {

@@ -56,6 +56,7 @@ const INTENTIONALLY_UPDATED_EXACT_QUERY_TOOLS = new Set([
   'preview_categorization_rule_draft',
   'collect_projection_assumptions',
 ]);
+const ADDED_ACCOUNT_BALANCE_TOOLS = new Set(['set_manual_account_balance']);
 const ADDED_HISTORICAL_EVIDENCE_TOOLS = new Set([
   'get_balance_change_attribution',
   'list_holdings_snapshot_dates',
@@ -111,6 +112,7 @@ function normalizeVersionedAppUris(value: unknown): unknown {
 
 describe('Splice MCP definition', () => {
   const mcpTransactionCategoriesService = { setCategories: jest.fn() };
+  const accountService = { updateManualBalance: jest.fn() };
   const userService = {
     findOne: jest.fn(),
   };
@@ -228,6 +230,7 @@ describe('Splice MCP definition', () => {
             mcpTransactionCategoriesService as never,
           userService: userService as never,
           accountsSurfaceService: accountsSurfaceService as never,
+          accountService: accountService as never,
           balanceHistorySurfaceService: balanceHistorySurfaceService as never,
           transactionsSurfaceService: transactionsSurfaceService as never,
           mcpReadService: mcpReadService as never,
@@ -239,6 +242,91 @@ describe('Splice MCP definition', () => {
       }),
     );
   }
+
+  it('sets a manual native balance with exact major-to-minor conversion through the write tool', async () => {
+    const balance = {
+      money: { amount: '12345', currency: 'SGD' },
+      sign: MoneySign.POSITIVE,
+    };
+    accountService.updateManualBalance.mockResolvedValue({
+      id: mockAccountId,
+      currentBalance: balance,
+      availableBalance: balance,
+    });
+    const { client, close } = await connect(createServer(mockUserId));
+    try {
+      const result = await client.callTool({
+        name: 'set_manual_account_balance',
+        arguments: {
+          accountId: mockAccountId,
+          amount: '123.45',
+          currency: 'SGD',
+          sign: 'positive',
+        },
+      });
+      expect(result.isError).not.toBe(true);
+      expect(result.structuredContent).toEqual({
+        accountId: mockAccountId,
+        currentBalance: { amount: '123.45', currency: 'SGD', sign: 'positive' },
+        availableBalance: {
+          amount: '123.45',
+          currency: 'SGD',
+          sign: 'positive',
+        },
+      });
+      expect(accountService.updateManualBalance).toHaveBeenCalledWith(
+        mockAccountId,
+        mockUserId,
+        balance,
+        { nativeBalanceOnly: true },
+      );
+    } finally {
+      await close();
+    }
+  });
+
+  it.each(['123.456', '-1', '1e2', 'x'])(
+    'rejects invalid native balance amount %s before writing',
+    async (amount) => {
+      const { client, close } = await connect(createServer(mockUserId));
+      try {
+        const result = await client.callTool({
+          name: 'set_manual_account_balance',
+          arguments: {
+            accountId: mockAccountId,
+            amount,
+            currency: 'SGD',
+            sign: 'positive',
+          },
+        });
+        expect(result.isError).toBe(true);
+        expect(accountService.updateManualBalance).not.toHaveBeenCalled();
+      } finally {
+        await close();
+      }
+    },
+  );
+
+  it('denies manual balance writes without write scope', async () => {
+    const { client, close } = await connect(
+      createServer(mockUserId, ['splice:read']),
+    );
+    try {
+      const result = await client.callTool({
+        name: 'set_manual_account_balance',
+        arguments: {
+          accountId: mockAccountId,
+          amount: '123.45',
+          currency: 'SGD',
+          sign: 'positive',
+        },
+      });
+      expect(result.isError).toBe(true);
+      expect(accountService.updateManualBalance).not.toHaveBeenCalled();
+    } finally {
+      await close();
+    }
+  });
 
   it('sets grouped transaction categories through the authenticated write tool', async () => {
     const updates = [{ transactionIds: [mockAccountId], categoryId: null }];
@@ -387,6 +475,7 @@ describe('Splice MCP definition', () => {
         'preview_categorization_rule_restore',
         'restore_categorization_rule',
         'search_transactions',
+        'set_manual_account_balance',
         'set_transaction_categories',
         'visualize_cash_flow',
         'visualize_portfolio',
@@ -394,7 +483,7 @@ describe('Splice MCP definition', () => {
       expect(result.tools.map((tool) => tool.name)).toEqual([
         ...SPLICE_MCP_TOOL_NAMES,
       ]);
-      expect(result.tools).toHaveLength(36);
+      expect(result.tools).toHaveLength(37);
       expect(toolsByName.has('show_cashflow_explorer')).toBe(false);
       expect(toolsByName.has('show_portfolio_viewer')).toBe(false);
       expect(toolsByName.get('visualize_cash_flow')).toMatchObject({
@@ -652,6 +741,7 @@ describe('Splice MCP definition', () => {
         retainedTools.length +
           2 +
           ADDED_CATEGORIZATION_LIFECYCLE_TOOLS.size +
+          ADDED_ACCOUNT_BALANCE_TOOLS.size +
           ADDED_HISTORICAL_EVIDENCE_TOOLS.size,
       );
       expect(
@@ -662,6 +752,7 @@ describe('Splice MCP definition', () => {
               name !== 'visualize_cash_flow' &&
               name !== 'visualize_portfolio' &&
               !ADDED_CATEGORIZATION_LIFECYCLE_TOOLS.has(name) &&
+              !ADDED_ACCOUNT_BALANCE_TOOLS.has(name) &&
               !ADDED_HISTORICAL_EVIDENCE_TOOLS.has(name),
           ),
       ).toEqual(retainedTools);
@@ -672,6 +763,7 @@ describe('Splice MCP definition', () => {
               tool.name !== 'visualize_cash_flow' &&
               tool.name !== 'visualize_portfolio' &&
               !ADDED_CATEGORIZATION_LIFECYCLE_TOOLS.has(tool.name) &&
+              !ADDED_ACCOUNT_BALANCE_TOOLS.has(tool.name) &&
               !ADDED_HISTORICAL_EVIDENCE_TOOLS.has(tool.name) &&
               !UPDATED_CATEGORIZATION_GUIDANCE_TOOLS.has(tool.name) &&
               !INTENTIONALLY_UPDATED_CASH_FLOW_GUIDANCE_TOOLS.has(tool.name) &&

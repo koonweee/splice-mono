@@ -100,6 +100,7 @@ export class AccountService extends OwnedCrudService<
     accountId: string,
     userId: string,
     newBalance: SerializedMoneyWithSign,
+    options: { nativeBalanceOnly?: boolean } = {},
   ): Promise<Account> {
     const accountEntity = await this.repository.findOne({
       where: { id: accountId, userId, archivedAt: IsNull() },
@@ -117,6 +118,19 @@ export class AccountService extends OwnedCrudService<
       throw new BadRequestException(
         `Account with id ${accountId} is valued from holdings and cannot be manually balanced`,
       );
+    }
+
+    if (options.nativeBalanceOnly) {
+      if (accountEntity.externalAccountId) {
+        throw new BadRequestException(
+          'Provider-owned accounts cannot be manually balanced',
+        );
+      }
+      if (newBalance.money.currency !== accountEntity.currentBalance.currency) {
+        throw new BadRequestException(
+          'Balance currency must match the account native currency',
+        );
+      }
     }
 
     this.assertSupportedValue(newBalance, accountEntity);
