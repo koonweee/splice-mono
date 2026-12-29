@@ -19,6 +19,7 @@ describe('app badge routing', () => {
       mocks.send.mockResolvedValue(undefined)
       await applyNotificationSummaryBadge({
         uncategorizedTransactionCount: count,
+        appBadgeCount: count,
         unreadNotificationCount: 2,
         computedAt: '2026-09-07T12:00:00.000Z',
       })
@@ -27,9 +28,19 @@ describe('app badge routing', () => {
       expect(clear).not.toHaveBeenCalled()
     },
   )
+  it('sends zero for icon opt-out without changing the in-app counts', async () => {
+    await applyNotificationSummaryBadge({
+      uncategorizedTransactionCount: 12,
+      appBadgeCount: 0,
+      unreadNotificationCount: 2,
+      computedAt: '2026-09-07T12:00:00.000Z',
+    })
+    expect(mocks.send).toHaveBeenCalledWith(0, '2026-09-07T12:00:00.000Z')
+  })
   it('ignores invalid or missing snapshots instead of replacing the badge with zero', async () => {
     await applyNotificationSummaryBadge({
       uncategorizedTransactionCount: -1,
+      appBadgeCount: -1,
       unreadNotificationCount: 0,
       computedAt: 'bad',
     })

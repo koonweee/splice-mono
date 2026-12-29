@@ -131,6 +131,7 @@ export function createFixtureApi(options: FixtureOptions = {}) {
   const notificationStore = createNotificationStore(
     options.empty,
     () => transactions.filter((item) => !item.categoryId).length,
+    () => user.settings.notifications?.appIconBadge ?? true,
   )
   const categoryStore = createCategoryStore(categories, transactions)
   const ruleStore = createRuleStore(
@@ -313,7 +314,17 @@ export function createFixtureApi(options: FixtureOptions = {}) {
       categoryStore.bulk(config.data as BulkCustomCategoryActionDto),
     'PATCH /user/settings': (config) => {
       const patch = config.data as UpdateUserSettingsDto
-      Object.assign(user.settings, patch)
+      const { notifications, ...other } = patch
+      Object.assign(user.settings, other)
+      if (notifications) {
+        const old = user.settings.notifications
+        user.settings.notifications = {
+          ...old,
+          ...notifications,
+          transactions: { ...old?.transactions, ...notifications.transactions },
+          bankLinks: { ...old?.bankLinks, ...notifications.bankLinks },
+        }
+      }
       return user.settings satisfies UserSettings
     },
     'POST /account': (config) => {

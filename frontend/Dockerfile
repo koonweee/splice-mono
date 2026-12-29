@@ -2,7 +2,7 @@
 
 # Preserve the currently deployed asset graph for clients using its service worker.
 # Advance this digest to the deployed frontend before the next production release.
-ARG PREVIOUS_FRONTEND_IMAGE=ghcr.io/koonweee/splice-frontend:3d66770@sha256:3fcf2f0e2f2946235e24fa0037d554624de631e15d29feb273b92a2829d7a2c6
+ARG PREVIOUS_FRONTEND_IMAGE=ghcr.io/koonweee/splice-frontend:219c77e@sha256:784d9bb79075f16a893c4cd6cb42f2c8bc993c5501ffa8d79102003dee5be4d5
 FROM ${PREVIOUS_FRONTEND_IMAGE} AS previous
 
 # Build stage

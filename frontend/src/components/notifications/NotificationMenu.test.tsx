@@ -53,6 +53,7 @@ beforeEach(() => {
   api.summary.mockResolvedValue({
     unreadNotificationCount: 1,
     uncategorizedTransactionCount: 12,
+    appBadgeCount: 12,
     computedAt: '2026-09-06T12:00:00Z',
   })
   api.inbox.mockResolvedValue({
@@ -127,6 +128,7 @@ describe('authenticated notification menu', () => {
     api.summary.mockResolvedValue({
       unreadNotificationCount: 0,
       uncategorizedTransactionCount: 12,
+      appBadgeCount: 12,
       computedAt: '2026-09-06T12:01:00Z',
     })
     fireEvent.click(
@@ -137,6 +139,7 @@ describe('authenticated notification menu', () => {
     expect(client.getQueryData(['/notification/summary'])).toMatchObject({
       unreadNotificationCount: 0,
       uncategorizedTransactionCount: 12,
+      appBadgeCount: 12,
     })
   })
   it('clears the selected notification on opening and keeps its guarded destination', async () => {
@@ -151,6 +154,7 @@ describe('authenticated notification menu', () => {
     api.summary.mockResolvedValue({
       unreadNotificationCount: 0,
       uncategorizedTransactionCount: 12,
+      appBadgeCount: 12,
       computedAt: '2026-09-06T12:01:00Z',
     })
     fireEvent.click(open)
@@ -193,6 +197,7 @@ describe('authenticated notification menu', () => {
     api.summary.mockResolvedValue({
       unreadNotificationCount: 0,
       uncategorizedTransactionCount: 12,
+      appBadgeCount: 12,
       computedAt: '2026-09-06T12:01:00Z',
     })
 
@@ -205,6 +210,7 @@ describe('authenticated notification menu', () => {
     expect(client.getQueryData(['/notification/summary'])).toMatchObject({
       unreadNotificationCount: 0,
       uncategorizedTransactionCount: 12,
+      appBadgeCount: 12,
     })
   })
   it('retains notifications when clearing fails', async () => {

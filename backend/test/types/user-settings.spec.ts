@@ -6,6 +6,7 @@ import {
 
 const defaultNotificationSettings = {
   notifications: {
+    appIconBadge: true,
     transactions: {
       newSyncedTransactions: true,
     },
@@ -103,6 +104,30 @@ describe('UserSettings types', () => {
       neutralizationLookaroundDays: 60,
       analysisSankeyEnabled: false,
       ...defaultNotificationSettings,
+    });
+  });
+
+  it('supports opt-out independently of push preferences; legacy records default on', () => {
+    expect(normalizeUserSettings(undefined).notifications.appIconBadge).toBe(
+      true,
+    );
+    expect(
+      UpdateUserSettingsDtoSchema.parse({
+        notifications: { appIconBadge: false },
+      }),
+    ).toEqual({
+      notifications: { appIconBadge: false },
+    });
+    expect(
+      normalizeUserSettings({
+        notifications: {
+          ...defaultNotificationSettings.notifications,
+          appIconBadge: false,
+        },
+      }).notifications,
+    ).toEqual({
+      ...defaultNotificationSettings.notifications,
+      appIconBadge: false,
     });
   });
 

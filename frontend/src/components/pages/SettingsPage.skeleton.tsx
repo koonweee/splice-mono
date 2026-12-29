@@ -112,6 +112,11 @@ export function NotificationSettingsSkeleton() {
           <Title data-typography="sectionHeading" order={4}>
             Transactions
           </Title>
+          <Switch
+            disabled
+            label="Show app icon badge"
+            description="Show the uncategorized transaction count on the app icon."
+          />
           <Switch disabled label="New uncategorized transactions" />
           <Switch disabled label="Bank connections need attention" />
         </>

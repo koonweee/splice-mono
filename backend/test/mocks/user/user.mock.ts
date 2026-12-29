@@ -20,6 +20,7 @@ export const mockUser: User = {
     neutralizationLookaroundDays: 60,
     analysisSankeyEnabled: false,
     notifications: {
+      appIconBadge: true,
       transactions: {
         newSyncedTransactions: true,
       },
@@ -45,6 +46,7 @@ export const mockUser2: User = {
     neutralizationLookaroundDays: 60,
     analysisSankeyEnabled: false,
     notifications: {
+      appIconBadge: true,
       transactions: {
         newSyncedTransactions: true,
       },

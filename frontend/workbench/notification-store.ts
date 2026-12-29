@@ -36,6 +36,7 @@ export const fixtureNotifications: Array<NotificationInboxItem> = [
 export function createNotificationStore(
   empty: boolean | undefined,
   uncategorizedCount: () => number,
+  appIconBadgeEnabled: () => boolean = () => true,
 ) {
   const items = structuredClone(empty ? [] : fixtureNotifications)
   const archived = new Set<string>()
@@ -45,6 +46,7 @@ export function createNotificationStore(
         (item) => !item.readAt && !archived.has(item.id),
       ).length,
       uncategorizedTransactionCount: uncategorizedCount(),
+      appBadgeCount: appIconBadgeEnabled() ? uncategorizedCount() : 0,
       computedAt: FIXTURE_NOW,
     }),
     '/notification/inbox': ({ params }) => {

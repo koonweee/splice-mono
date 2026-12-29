@@ -28,6 +28,8 @@ import { getPostgresMutationAffectedCount } from '../common/postgres-mutation-re
 import { BrowserSessionService } from '../auth/browser-session.service';
 import { TransactionQueryService } from '../transaction/transaction-query.service';
 import { UserService } from '../user/user.service';
+import { UserEntity } from '../user/user.entity';
+import { normalizeUserSettings } from '../types/UserSettings';
 import { NotificationPushDeliveryEntity } from './notification-push-delivery.entity';
 import { NotificationEntity } from './notification.entity';
 import { PushSubscriptionEntity } from './push-subscription.entity';
@@ -156,7 +158,21 @@ export class NotificationService {
               },
               lock: { mode: 'pessimistic_read' },
             });
-          return { eligible: Boolean(subscription) };
+          if (!subscription) return { eligible: false };
+          const [{ computedAt }] = await manager.query(
+            'SELECT clock_timestamp() AS "computedAt"',
+          );
+          const appBadgeCount = (await this.isAppIconBadgeEnabled(
+            manager,
+            userId,
+          ))
+            ? await this.transactionQueries.countUncategorized(userId, manager)
+            : 0;
+          return {
+            eligible: true,
+            appBadgeCount,
+            badgeAsOf: computedAt.toISOString(),
+          };
         },
       );
     } catch (error) {
@@ -179,10 +195,26 @@ export class NotificationService {
           .getCount();
         return {
           uncategorizedTransactionCount,
+          appBadgeCount: (await this.isAppIconBadgeEnabled(manager, userId))
+            ? uncategorizedTransactionCount
+            : 0,
           unreadNotificationCount,
           computedAt: rows[0].computedAt.toISOString(),
         };
       },
+    );
+  }
+
+  private async isAppIconBadgeEnabled(
+    manager: EntityManager,
+    userId: string,
+  ): Promise<boolean> {
+    const user = await manager.getRepository(UserEntity).findOne({
+      where: { id: userId },
+      select: { id: true, settings: true },
+    });
+    return Boolean(
+      user && normalizeUserSettings(user.settings).notifications.appIconBadge,
     );
   }
 
@@ -993,10 +1025,15 @@ export class NotificationService {
           const timestamps: Array<{ computedAt: Date }> = await manager.query(
             'SELECT clock_timestamp() AS "computedAt"',
           );
-          const badgeCount = await this.transactionQueries.countUncategorized(
-            current.notification.userId,
+          const badgeCount = (await this.isAppIconBadgeEnabled(
             manager,
-          );
+            current.notification.userId,
+          ))
+            ? await this.transactionQueries.countUncategorized(
+                current.notification.userId,
+                manager,
+              )
+            : 0;
           await this.webPushAdapter.send(
             current.subscription,
             {

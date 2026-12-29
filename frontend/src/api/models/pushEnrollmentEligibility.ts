@@ -8,4 +8,7 @@
 
 export interface PushEnrollmentEligibility {
   eligible: boolean
+  /** @minimum 0 */
+  appBadgeCount?: number
+  badgeAsOf?: string
 }

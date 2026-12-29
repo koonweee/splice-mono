@@ -17,6 +17,7 @@ const enabledSettings: UserSettings = {
   neutralizationLookaroundDays: 60,
   analysisSankeyEnabled: false,
   notifications: {
+    appIconBadge: true,
     transactions: {
       newSyncedTransactions: true,
     },
@@ -414,6 +415,7 @@ describe('NotificationService', () => {
       buildUser({
         ...enabledSettings,
         notifications: {
+          appIconBadge: true,
           transactions: {
             newSyncedTransactions: false,
           },
@@ -600,6 +602,7 @@ describe('NotificationService', () => {
       buildUser({
         ...enabledSettings,
         notifications: {
+          appIconBadge: true,
           transactions: {
             newSyncedTransactions: true,
           },

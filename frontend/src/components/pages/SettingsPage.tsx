@@ -128,6 +128,7 @@ function getBrowserTimezone() {
 
 type UserSettingsWithNotifications = {
   notifications?: {
+    appIconBadge?: boolean | null
     transactions?: {
       newSyncedTransactions?: boolean | null
     } | null
@@ -135,6 +136,12 @@ type UserSettingsWithNotifications = {
       needsAttention?: boolean | null
     } | null
   } | null
+}
+
+function getAppIconBadgeEnabled(
+  settings: UserSettingsWithNotifications | null | undefined,
+): boolean {
+  return settings?.notifications?.appIconBadge ?? true
 }
 
 function getNewSyncedTransactionsEnabled(
@@ -216,6 +223,10 @@ export function SettingsPage({
   )
   const [notificationRetry, setNotificationRetry] = useState(0)
   const [deviceRebindRequired, setDeviceRebindRequired] = useState(false)
+  const [appIconBadgeEnabled, setAppIconBadgeEnabled] = useState(() =>
+    getAppIconBadgeEnabled(user?.settings),
+  )
+  const [appIconBadgePending, setAppIconBadgePending] = useState(false)
   const [newSyncedTransactionsEnabled, setNewSyncedTransactionsEnabled] =
     useState(() => getNewSyncedTransactionsEnabled(user?.settings ?? {}))
   const [newSyncedTransactionsPending, setNewSyncedTransactionsPending] =
@@ -290,6 +301,8 @@ export function SettingsPage({
 
       if (!updateAnalysisSankeyMutation.isPending)
         setAnalysisSankeyEnabled(user.settings.analysisSankeyEnabled ?? false)
+      if (!appIconBadgePending)
+        setAppIconBadgeEnabled(getAppIconBadgeEnabled(user.settings))
       if (!newSyncedTransactionsPending)
         setNewSyncedTransactionsEnabled(
           getNewSyncedTransactionsEnabled(
@@ -306,6 +319,7 @@ export function SettingsPage({
   }, [
     user?.settings,
     updateAnalysisSankeyMutation.isPending,
+    appIconBadgePending,
     newSyncedTransactionsPending,
     bankLinkNeedsAttentionPending,
   ])
@@ -491,6 +505,29 @@ export function SettingsPage({
       )
     } finally {
       setDeviceNotificationsPending(false)
+    }
+  }
+
+  const handleAppIconBadgeChange = async (checked: boolean) => {
+    const previousValue = appIconBadgeEnabled
+    setAppIconBadgeEnabled(checked)
+    setAppIconBadgePending(true)
+    setNotificationError(null)
+    try {
+      await updateNotificationsMutation.mutateAsync({
+        data: { notifications: { appIconBadge: checked } },
+      })
+      // The lifecycle applies the fresh server-timestamped icon count through
+      // its existing serialized worker. Cancel any pre-save read first.
+      await invalidateMutationFamilies(queryClient, [
+        'user',
+        'notificationSummary',
+      ])
+    } catch {
+      setAppIconBadgeEnabled(previousValue)
+      setNotificationError('Failed to save app icon badge preference')
+    } finally {
+      setAppIconBadgePending(false)
     }
   }
 
@@ -755,6 +792,15 @@ export function SettingsPage({
               <Title data-typography="sectionHeading" order={4}>
                 Transactions
               </Title>
+              <Switch
+                label="Show app icon badge"
+                description="Show the uncategorized transaction count on the app icon."
+                checked={appIconBadgeEnabled}
+                disabled={appIconBadgePending || !user?.settings}
+                onChange={(event) => {
+                  void handleAppIconBadgeChange(event.currentTarget.checked)
+                }}
+              />
               <Switch
                 label="New uncategorized transactions"
                 checked={newSyncedTransactionsEnabled}

@@ -847,3 +847,16 @@ missing-account/Fix and unavailable-check details/retry remain usable. The phone
 retry reports the fixture action, and the connected account retains Reconnect in
 its phone action menu. No browser runtime errors were recorded. Accounts loading/ready keeps its existing
 component-owned frames; the number of loaded rows is data-dependent.
+
+## App icon badge preference
+
+Use `/?frame=true&example=page-settings&tab=notifications&mode=oled&width=390`
+to toggle **Show app icon badge**. The account-wide setting defaults on for
+existing users and does not turn off push notifications or the in-app bell.
+The server's timestamped icon count becomes zero when disabled, while the
+uncategorized and unread counts remain independent. The service worker applies
+the fresh summary after a save or foreground refresh; an eligible background
+push also verifies the current icon count rather than trusting a queued count.
+An idle device with no foreground activity or push reconciles when next opened;
+no silent push is sent solely to update a badge. Browsers without a Badging API
+can still save the preference.

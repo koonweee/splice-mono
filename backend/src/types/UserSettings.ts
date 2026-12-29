@@ -41,6 +41,8 @@ export const NeutralizationLookaroundDaysSchema = z
 
 export const UserNotificationSettingsSchema = z
   .object({
+    /** Display the outstanding transaction count on the installed app icon. */
+    appIconBadge: z.boolean().default(true),
     transactions: z
       .object({
         newSyncedTransactions: z.boolean().default(true),
@@ -53,6 +55,7 @@ export const UserNotificationSettingsSchema = z
       .default({ needsAttention: true }),
   })
   .default({
+    appIconBadge: true,
     transactions: { newSyncedTransactions: true },
     bankLinks: { needsAttention: true },
   });
@@ -83,6 +86,7 @@ export const UserSettingsSchema = registerSchema(
     analysisSankeyEnabled: z.boolean().default(false),
     /** User-level notification type preferences */
     notifications: UserNotificationSettingsSchema.default({
+      appIconBadge: true,
       transactions: { newSyncedTransactions: true },
       bankLinks: { needsAttention: true },
     }),
@@ -109,6 +113,7 @@ export const UpdateUserSettingsDtoSchema = registerSchema(
       analysisSankeyEnabled: z.boolean().optional(),
       notifications: z
         .object({
+          appIconBadge: z.boolean().optional(),
           transactions: z
             .object({
               newSyncedTransactions: z.boolean().optional(),
@@ -138,6 +143,7 @@ export const DEFAULT_USER_SETTINGS: UserSettings = {
   neutralizationLookaroundDays: 60,
   analysisSankeyEnabled: false,
   notifications: {
+    appIconBadge: true,
     transactions: {
       newSyncedTransactions: true,
     },
