@@ -1681,6 +1681,7 @@ export class BankLinkService extends OwnedCrudService<
             ...lockedBankLink.authentication,
             nextCursor: syncResults.nextCursor,
           };
+          lockedBankLink.lastTransactionsSyncAt = new Date();
           await manager.getRepository(BankLinkEntity).save(lockedBankLink);
         },
       },

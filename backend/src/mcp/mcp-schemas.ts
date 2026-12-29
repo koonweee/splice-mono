@@ -1,3 +1,7 @@
+import {
+  AccountDataHealthSchema,
+  DataHealthNoticeSchema,
+} from '../account/data-health';
 import { BalanceProvenanceSchema } from '../types/BalanceQuery';
 import { RateWithSourceSchema } from '../types/ExchangeRate';
 import { z } from 'zod';
@@ -58,9 +62,11 @@ export const AccountsSnapshotOutputSchema = z
     reportingCurrency: z.string().optional(),
     fxReferenceDate: DateStringSchema.optional(),
     dateBasis: z.literal('current_account_record_with_UTC_date_FX').optional(),
+    dataHealth: DataHealthNoticeSchema.optional(),
     accounts: z.array(
       z
         .object({
+          dataHealth: AccountDataHealthSchema.optional(),
           manualBalanceEditable: z.boolean().optional(),
           reportingBalance: McpMoneySchema.nullable().optional(),
           reportingCoverage: z.enum(['available', 'missing_fx']).optional(),
@@ -90,6 +96,7 @@ export const BalanceEndpointOutputSchema = z.object({
   latestAccountSyncAt: z.string().nullable(),
 });
 export const BalanceAttributionOutputSchema = z.object({
+  dataHealth: DataHealthNoticeSchema.optional(),
   basis: z.literal('recorded_balance_change'),
   reportingCurrency: z.string(),
   startDate: DateStringSchema,
@@ -121,6 +128,7 @@ export const BalanceAttributionOutputSchema = z.object({
 
 export const BalanceHistoryOutputSchema = z
   .object({
+    dataHealth: DataHealthNoticeSchema.optional(),
     netWorth: MoneyLikeRecordSchema.optional(),
     chartData: z.array(z.unknown()).optional(),
     assets: z.array(z.unknown()).optional(),
@@ -136,6 +144,7 @@ const TransactionMerchantOutputSchema = TransactionSchema.pick({
 
 export const SearchTransactionsOutputSchema = z
   .object({
+    dataHealth: DataHealthNoticeSchema.optional(),
     matchedCount: z.number().optional(),
     truncated: z.boolean().optional(),
     transactions: z.array(TransactionMerchantOutputSchema).optional(),
@@ -152,10 +161,16 @@ export const PaginatedListOutputSchema = z
 
 export const ListTransactionsOutputSchema = PaginatedListOutputSchema.extend({
   data: z.array(TransactionMerchantOutputSchema),
+  dataHealth: DataHealthNoticeSchema.optional(),
+});
+
+export const InvestmentActivityOutputSchema = PaginatedListOutputSchema.extend({
+  dataHealth: DataHealthNoticeSchema.optional(),
 });
 
 export const BalanceSnapshotsOutputSchema = z
   .object({
+    dataHealth: DataHealthNoticeSchema.optional(),
     data: z.array(
       z
         .object({
@@ -230,6 +245,7 @@ const HoldingOutputSchema = z
 
 export const InvestmentHoldingsOutputSchema = z
   .object({
+    dataHealth: DataHealthNoticeSchema.optional(),
     data: z.array(HoldingOutputSchema),
     snapshots: z
       .array(
@@ -391,6 +407,7 @@ export type PortfolioVisualizationData = z.infer<
 
 export const PortfolioVisualizationOutputSchema = z
   .object({
+    dataHealth: DataHealthNoticeSchema.optional(),
     app: z
       .object({
         id: z.literal('portfolio'),
@@ -522,6 +539,7 @@ export const ApplyCategorizationRuleOutputSchema =
 
 export const CashflowAnalysisOutputSchema = z
   .object({
+    dataHealth: DataHealthNoticeSchema.optional(),
     startDate: DateStringSchema,
     endDate: DateStringSchema,
     currency: z.string(),
@@ -591,6 +609,7 @@ export type CashFlowVisualizationData = z.infer<
 
 export const CashFlowVisualizationOutputSchema = z
   .object({
+    dataHealth: DataHealthNoticeSchema.optional(),
     app: z
       .object({
         id: z.literal('cash_flow'),
@@ -611,6 +630,7 @@ export type CashFlowVisualizationOutput = z.infer<
 
 export const CashflowCategoryTransactionsOutputSchema = z
   .object({
+    dataHealth: DataHealthNoticeSchema.optional(),
     data: z.array(z.unknown()),
     query: McpQuerySchema,
   })
@@ -618,6 +638,7 @@ export const CashflowCategoryTransactionsOutputSchema = z
 
 export const CashflowAuditOutputSchema = z
   .object({
+    dataHealth: DataHealthNoticeSchema.optional(),
     rows: z.array(z.unknown()).optional(),
   })
   .passthrough();

@@ -3,7 +3,7 @@ import { fxRequestKey } from '../currency-exchange/currency-exchange.service';
 import { buildBalanceWithConversion } from '../balance-query/balance-projection';
 import type { RateWithSource } from '../types/ExchangeRate';
 import { calculateEffectiveBalance } from '../common/effective-balance';
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import {
   formatAccountLabel,
   getAccountGrouping,
@@ -11,6 +11,14 @@ import {
   type AccountGrouping,
 } from './account-labels';
 import { AccountService } from './account.service';
+import {
+  type AccountDataHealth,
+  type DataHealth,
+  type DataProduct,
+  buildAccountDataHealth,
+  dataHealthNotice,
+  summarizeDataHealth,
+} from './data-health';
 import type { Account } from '../types/Account';
 import type { SerializedMoneyWithSign } from '../types/MoneyWithSign';
 
@@ -33,6 +41,7 @@ export interface AccountsSurfaceAccount {
   reportingBalance: SerializedMoneyWithSign | null;
   exchangeRate: RateWithSource | null;
   reportingCoverage: 'available' | 'missing_fx';
+  dataHealth: AccountDataHealth;
 }
 
 export interface AccountsSurfaceSnapshot {
@@ -42,6 +51,7 @@ export interface AccountsSurfaceSnapshot {
   reportingCurrency: string;
   fxReferenceDate: string;
   dateBasis: 'current_account_record_with_UTC_date_FX';
+  dataHealth: ReturnType<typeof dataHealthNotice>;
 }
 
 @Injectable()
@@ -59,12 +69,65 @@ export class AccountsSurfaceService {
     return this.accountService.findOne(id, userId);
   }
 
+  private async accountHealth(
+    userId: string,
+    accounts: Account[],
+    now: Date,
+  ): Promise<AccountDataHealth[]> {
+    const evidence = await this.accountService.getDataHealthEvidence(
+      userId,
+      accounts.map((account) => account.id),
+    );
+    const byAccount = new Map(evidence.map((row) => [row.accountId, row]));
+    return accounts.map((account) =>
+      buildAccountDataHealth(account, byAccount.get(account.id), now),
+    );
+  }
+
+  async getDataHealth(
+    userId: string,
+    accountIds?: string[],
+  ): Promise<DataHealth> {
+    const accounts = (await this.findAll(userId)).filter(
+      (account) => !accountIds || accountIds.includes(account.id),
+    );
+    if (
+      accountIds?.some((id) => !accounts.some((account) => account.id === id))
+    ) {
+      throw new BadRequestException('A requested account is unavailable');
+    }
+    const now = new Date();
+    return summarizeDataHealth(
+      await this.accountHealth(userId, accounts, now),
+      now,
+    );
+  }
+
+  async getDataHealthNotice(
+    userId: string,
+    products: DataProduct[],
+    accountIds?: string[],
+  ): Promise<ReturnType<typeof dataHealthNotice>> {
+    const accounts = (await this.findAll(userId)).filter(
+      (account) => !accountIds || accountIds.includes(account.id),
+    );
+    const now = new Date();
+    return dataHealthNotice(
+      await this.accountHealth(userId, accounts, now),
+      now,
+      products,
+    );
+  }
+
   async getAccountsSnapshot(userId: string): Promise<AccountsSurfaceSnapshot> {
     const accounts = await this.findAll(userId);
+    const now = new Date();
+    const health = await this.accountHealth(userId, accounts, now);
+    const healthByAccount = new Map(health.map((row) => [row.accountId, row]));
 
     const reportingCurrency =
       await this.conversion.getPreferredCurrency(userId);
-    const fxReferenceDate = new Date().toISOString().slice(0, 10);
+    const fxReferenceDate = now.toISOString().slice(0, 10);
     const requests = accounts
       .filter(
         (account) =>
@@ -85,6 +148,7 @@ export class AccountsSurfaceService {
       reportingCurrency,
       fxReferenceDate,
       dateBasis: 'current_account_record_with_UTC_date_FX',
+      dataHealth: dataHealthNotice(health, now),
       matchedCount: accounts.length,
       truncated: false,
       accounts: accounts.map((account) => {
@@ -113,6 +177,7 @@ export class AccountsSurfaceService {
             );
         return {
           ...this.toSurfaceAccount(account),
+          dataHealth: healthByAccount.get(account.id)!,
           reportingBalance: converted?.reportingBalance ?? null,
           exchangeRate: converted?.exchangeRate ?? null,
           reportingCoverage: missing
@@ -127,7 +192,7 @@ export class AccountsSurfaceService {
     account: Account,
   ): Omit<
     AccountsSurfaceAccount,
-    'reportingBalance' | 'exchangeRate' | 'reportingCoverage'
+    'reportingBalance' | 'exchangeRate' | 'reportingCoverage' | 'dataHealth'
   > {
     const grouping = getAccountGrouping(String(account.type));
     const balance = calculateEffectiveBalance(account.currentBalance, account);

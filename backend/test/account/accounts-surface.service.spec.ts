@@ -40,6 +40,7 @@ describe('AccountsSurfaceService', () => {
   const mockAccountService = {
     findAll: jest.fn(),
     findOne: jest.fn(),
+    getDataHealthEvidence: jest.fn().mockResolvedValue([]),
   };
 
   beforeEach(async () => {

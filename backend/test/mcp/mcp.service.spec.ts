@@ -56,7 +56,10 @@ const INTENTIONALLY_UPDATED_EXACT_QUERY_TOOLS = new Set([
   'preview_categorization_rule_draft',
   'collect_projection_assumptions',
 ]);
-const ADDED_ACCOUNT_BALANCE_TOOLS = new Set(['set_manual_account_balance']);
+const ADDED_ACCOUNT_BALANCE_TOOLS = new Set([
+  'set_manual_account_balance',
+  'get_data_health',
+]);
 const ADDED_HISTORICAL_EVIDENCE_TOOLS = new Set([
   'get_balance_change_attribution',
   'list_holdings_snapshot_dates',
@@ -118,6 +121,8 @@ describe('Splice MCP definition', () => {
   };
   const accountsSurfaceService = {
     getAccountsSnapshot: jest.fn(),
+    getDataHealth: jest.fn(),
+    getDataHealthNotice: jest.fn().mockResolvedValue({ warnings: [] }),
   };
   const balanceHistorySurfaceService = {
     getBalanceHistorySummary: jest.fn(),
@@ -416,6 +421,7 @@ describe('Splice MCP definition', () => {
         'get_cashflow_analysis',
         'get_cashflow_analysis_audit',
         'get_categorization_rule',
+        'get_data_health',
         'get_historical_valuation_evidence',
         'get_user_context',
         'list_analysis_rules',
@@ -453,6 +459,7 @@ describe('Splice MCP definition', () => {
         'get_cashflow_analysis',
         'get_cashflow_analysis_audit',
         'get_categorization_rule',
+        'get_data_health',
         'get_historical_valuation_evidence',
         'get_user_context',
         'list_analysis_rules',
@@ -483,7 +490,7 @@ describe('Splice MCP definition', () => {
       expect(result.tools.map((tool) => tool.name)).toEqual([
         ...SPLICE_MCP_TOOL_NAMES,
       ]);
-      expect(result.tools).toHaveLength(37);
+      expect(result.tools).toHaveLength(38);
       expect(toolsByName.has('show_cashflow_explorer')).toBe(false);
       expect(toolsByName.has('show_portfolio_viewer')).toBe(false);
       expect(toolsByName.get('visualize_cash_flow')).toMatchObject({
@@ -1248,6 +1255,68 @@ describe('Splice MCP definition', () => {
           },
         ],
       });
+    } finally {
+      await close();
+    }
+  });
+
+  it('returns grouped data health over the MCP tool, and preserves warnings in financial results', async () => {
+    const notice = {
+      asOf: '2026-12-29T07:00:00.000Z',
+      limitation: 'Fixture limitation',
+      warnings: [
+        {
+          code: 'data_stale',
+          product: 'balance',
+          accountIds: [mockAccountId],
+          connectionId: null,
+          institutionName: 'Fixture',
+          message: 'Balance sync is old',
+        },
+      ],
+    };
+    accountsSurfaceService.getDataHealth.mockResolvedValue({
+      ...notice,
+      institutions: [],
+    });
+    accountsSurfaceService.getDataHealthNotice.mockResolvedValueOnce(notice);
+    balanceHistorySurfaceService.getBalanceHistorySummary.mockResolvedValue({
+      netWorth: {
+        money: { amount: '100000', currency: 'USD' },
+        sign: MoneySign.POSITIVE,
+      },
+      chartData: [],
+      assets: [],
+      liabilities: [],
+    });
+    const { client, close } = await connect(createServer(mockUserId));
+    try {
+      const health = (await client.callTool({
+        name: 'get_data_health',
+        arguments: { accountIds: [mockAccountId] },
+      })) as CallToolResult;
+      expect(health.isError).toBe(false);
+      expect(health.structuredContent).toEqual({ ...notice, institutions: [] });
+      expect(accountsSurfaceService.getDataHealth).toHaveBeenCalledWith(
+        mockUserId,
+        [mockAccountId],
+      );
+      const balance = (await client.callTool({
+        name: 'get_balance_history',
+        arguments: {
+          startDate: '2026-03-01',
+          endDate: '2026-03-31',
+          accountIds: [mockAccountId],
+        },
+      })) as CallToolResult;
+      expect(balance.isError).toBe(false);
+      expect(balance.structuredContent).toMatchObject({ dataHealth: notice });
+      expect(balance.content).toHaveLength(1);
+      const fallback = balance.content[0];
+      expect(fallback.type).toBe('text');
+      if (fallback.type === 'text') {
+        expect(JSON.parse(fallback.text)).toEqual(balance.structuredContent);
+      }
     } finally {
       await close();
     }

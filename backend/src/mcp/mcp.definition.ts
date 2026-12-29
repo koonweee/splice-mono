@@ -37,6 +37,11 @@ import {
 } from '@nestjs/common';
 import { z } from 'zod';
 import type { AccountService } from '../account/account.service';
+import {
+  DATA_HEALTH_LIMITATION,
+  DataHealthOutputSchema,
+  type DataProduct,
+} from '../account/data-health';
 import type { AccountsSurfaceService } from '../account/accounts-surface.service';
 import type { BalanceHistorySurfaceService } from '../balance-query/balance-history-surface.service';
 import type { TransactionAnalysisService } from '../transaction-analysis/transaction-analysis.service';
@@ -69,9 +74,9 @@ import {
   CreateCategorizationRuleOutputSchema,
   GetUserContextOutputSchema,
   InvestmentHoldingsOutputSchema,
+  InvestmentActivityOutputSchema,
   ManualCategorizedExamplesOutputSchema,
   ListTransactionsOutputSchema,
-  PaginatedListOutputSchema,
   PortfolioVisualizationOutputSchema,
   ProjectionAssumptionsOutputSchema,
   RecurringSchedulesOutputSchema,
@@ -133,7 +138,7 @@ const LIST_TRANSACTIONS_DESCRIPTION = [
   'This is not the default for a broad user-facing spending, expense, income, or cash-flow overview; prefer visualize_cash_flow for those questions.',
   'Results use cursor pagination and activityDate, which respects reportingDateOverride when set. Page until pageInfo.hasMore is false before making complete-range claims.',
   'Use merchantDisplayName for the resolved transaction label. merchantName is the original merchant field and may be null.',
-  'All money amounts are major units; always use convertedAmount for cross-currency comparisons.',
+  'All money amounts are major units; always use convertedAmount for cross-currency comparisons. Any dataHealth warnings describe current feed health and possible incomplete or stale data, not historical coverage.',
 ].join(' ');
 const GET_CASHFLOW_ANALYSIS_DESCRIPTION = [
   'Structured cash-flow data/analysis primitive for reasoning, calculations, prose-only answers, or additional analysis beyond the Cash Flow UI.',
@@ -315,6 +320,76 @@ function publicSpliceToolError(error: unknown): unknown {
   return error;
 }
 
+const HEALTH_WARNING_PRODUCTS: Record<string, DataProduct[]> = {
+  get_balance_history: ['balance'],
+  get_balance_change_attribution: ['balance'],
+  list_balance_snapshots: ['balance'],
+  search_transactions: ['transactions'],
+  list_transactions: ['transactions'],
+  get_cashflow_analysis: ['transactions'],
+  get_cashflow_analysis_audit: ['transactions'],
+  list_cashflow_category_transactions: ['transactions'],
+  visualize_cash_flow: ['transactions'],
+  list_investment_holdings: ['investmentHoldings'],
+  list_investment_activity: ['investmentActivity'],
+  visualize_portfolio: ['investmentHoldings', 'balance'],
+};
+
+async function appendDataHealthWarnings(
+  name: string,
+  input: unknown,
+  result: CallToolResult,
+  dependencies: SpliceMcpDependencies,
+): Promise<CallToolResult> {
+  const products = HEALTH_WARNING_PRODUCTS[name];
+  if (!products || !result.structuredContent) return result;
+  const accountIds =
+    input &&
+    typeof input === 'object' &&
+    'accountIds' in input &&
+    Array.isArray(input.accountIds) &&
+    input.accountIds.every((id): id is string => typeof id === 'string')
+      ? input.accountIds
+      : undefined;
+  let notice: Awaited<
+    ReturnType<AccountsSurfaceService['getDataHealthNotice']>
+  >;
+  try {
+    notice = await dependencies.accountsSurfaceService.getDataHealthNotice(
+      dependencies.userId,
+      products,
+      accountIds,
+    );
+  } catch {
+    // Health lookup failure must not turn a successful data read into an error,
+    // or masquerade as a clean bill of health.
+    notice = {
+      asOf: new Date().toISOString(),
+      warnings: [
+        {
+          code: 'health_unavailable',
+          product: null,
+          connectionId: null,
+          institutionName: null,
+          accountIds: accountIds ?? [],
+          message: 'Current data health could not be evaluated.',
+        },
+      ],
+      limitation: DATA_HEALTH_LIMITATION,
+    };
+  }
+  if (!notice.warnings.length) return result;
+  // Preserve the App's strict data payload and the standard text fallback.
+  const structuredContent = { ...result.structuredContent, dataHealth: notice };
+  return {
+    ...result,
+    content: [
+      { type: 'text', text: JSON.stringify(structuredContent, null, 2) },
+    ],
+    structuredContent,
+  };
+}
+
 const defineSpliceTool = defineTool<SpliceMcpDependencies>();
 
 function createSpliceTool<
@@ -350,6 +425,12 @@ function createSpliceTool<
         return { ...result, isError: true as const };
       }
 
+      result = await appendDataHealthWarnings(
+        name,
+        input,
+        result,
+        context.dependencies,
+      );
       const structuredContent: StandardSchemaWithJSON.InferOutput<TOutputSchema> =
         await config.outputSchema.parseAsync(result.structuredContent);
 
@@ -365,6 +446,7 @@ function createSpliceTool<
 export const SPLICE_MCP_TOOL_NAMES = [
   'get_user_context',
   'get_accounts_snapshot',
+  'get_data_health',
   'set_manual_account_balance',
   'get_balance_history',
   'get_balance_change_attribution',
@@ -444,7 +526,7 @@ export const spliceMcpDefinition = defineServer<SpliceMcpDependencies>()({
       {
         title: 'Get Accounts Snapshot',
         description:
-          'Get current Splice account records, institutions, groupings, effective native balances (current expected-value/tax assumptions), base currentBalance and percentage settings, and explicit reporting balances with FX coverage. fxReferenceDate uses the current UTC date; these account records are not historical snapshots. manualBalanceEditable identifies active manually maintained balance-valued accounts eligible for set_manual_account_balance. Missing FX leaves reportingBalance null while preserving native evidence. Use balance history or attribution for historical values.',
+          'Get current Splice account records, institutions, groupings, effective native balances (current expected-value/tax assumptions), base currentBalance and percentage settings, and explicit reporting balances with FX coverage. fxReferenceDate uses the current UTC date; these account records are not historical snapshots. manualBalanceEditable identifies active manually maintained balance-valued accounts eligible for set_manual_account_balance. Missing FX leaves reportingBalance null while preserving native evidence. Use balance history or attribution for historical values. Inspect per-account dataHealth and warnings before treating a balance as current. Use get_data_health for grouped health diagnostics.',
         inputSchema: {},
         outputSchema: AccountsSnapshotOutputSchema,
         requiredScopes: ['splice:read'],
@@ -454,6 +536,28 @@ export const spliceMcpDefinition = defineServer<SpliceMcpDependencies>()({
         toolResult(
           await dependencies.accountsSurfaceService.getAccountsSnapshot(
             dependencies.userId,
+          ),
+        ),
+    ),
+
+    createSpliceTool(
+      'get_data_health',
+      {
+        title: 'Get Data Health',
+        description:
+          'Read current account connection health and independent balance, banking transaction, investment holdings and investment activity freshness grouped by institution and link. Status, last checked time, last real import and provider update timing are separately reported. No provider calls or write operations. Manual accounts are not broken links; unknown evidence is not proof of missing data. Use warnings to qualify financial answers and monitor new actionable failures; do not claim historical completeness or disconnected accounts from quiet activity alone.',
+        inputSchema: {
+          accountIds: z.array(UuidSchema).min(1).max(100).optional(),
+        },
+        outputSchema: DataHealthOutputSchema,
+        requiredScopes: ['splice:read'],
+        risk: { kind: 'read' },
+      },
+      async (input, dependencies) =>
+        toolResult(
+          await dependencies.accountsSurfaceService.getDataHealth(
+            dependencies.userId,
+            input.accountIds,
           ),
         ),
     ),
@@ -935,7 +1039,7 @@ export const spliceMcpDefinition = defineServer<SpliceMcpDependencies>()({
             .optional()
             .describe('Defaults to 50, maximum 100.'),
         },
-        outputSchema: PaginatedListOutputSchema,
+        outputSchema: InvestmentActivityOutputSchema,
         requiredScopes: ['splice:read'],
         risk: { kind: 'read' },
       },
