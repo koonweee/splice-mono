@@ -81,6 +81,7 @@ describe('notification queries', () => {
     api.summary.mockResolvedValue({
       unreadNotificationCount: 2,
       uncategorizedTransactionCount: 12,
+      appBadgeCount: 12,
       computedAt: '2026-09-06T12:00:00Z',
     })
     const responses = await Promise.all([
@@ -91,6 +92,7 @@ describe('notification queries', () => {
     expect(responses[0]).toMatchObject({
       unreadNotificationCount: 2,
       uncategorizedTransactionCount: 12,
+      appBadgeCount: 12,
     })
     expect(responses[1]).toBe(responses[0])
   })
@@ -122,6 +124,7 @@ describe('notification queries', () => {
       queryClient.setQueryData(notificationSummaryQueryOptions().queryKey, {
         unreadNotificationCount: 2,
         uncategorizedTransactionCount: 12,
+        appBadgeCount: 12,
         computedAt: '2026-09-06T12:00:00Z',
       })
       api.read.mockResolvedValue(undefined)
@@ -185,6 +188,7 @@ describe('notification queries', () => {
       queryClient.setQueryData(summaryKey, {
         unreadNotificationCount: 2,
         uncategorizedTransactionCount: 12,
+        appBadgeCount: 12,
         computedAt: '2026-09-06T12:00:00Z',
       })
       api.archiveAll.mockResolvedValue(undefined)
@@ -202,6 +206,7 @@ describe('notification queries', () => {
       expect(queryClient.getQueryData(summaryKey)).toMatchObject({
         unreadNotificationCount: 0,
         uncategorizedTransactionCount: 12,
+        appBadgeCount: 12,
       })
       expect(queryClient.getQueryState(summaryKey)?.isInvalidated).toBe(true)
     },

@@ -380,6 +380,7 @@ export function createMutationCache(getClient: () => QueryClient) {
             'transactions',
             'analysis',
             'investments',
+            'notificationSummary',
           ])
           return
         }
@@ -394,6 +395,11 @@ export function createMutationCache(getClient: () => QueryClient) {
               settings.neutralizationLookaroundDays
             ? ['analysis']
             : []
+        if (
+          (previous.settings.notifications?.appIconBadge ?? true) !==
+          (settings.notifications?.appIconBadge ?? true)
+        )
+          affected.push('notificationSummary')
         await client.cancelQueries({
           predicate: (query) =>
             belongsToFamily(query.queryKey, ['user', ...affected]),

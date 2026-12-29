@@ -28,11 +28,22 @@ export default defineHandler(async (event) => {
         for (const cookie of cookies) headers.append('Set-Cookie', cookie)
       },
     })
-    const result = await client.request<{ eligible: boolean }>({
+    const result = await client.request<{
+      eligible: boolean
+      appBadgeCount?: number
+      badgeAsOf?: string
+    }>({
       url: `/notification/push/enrollment/${input.enrollmentId}`,
     })
     return new Response(
-      JSON.stringify({ eligible: result.eligible === true }),
+      JSON.stringify({
+        eligible: result.eligible === true,
+        ...(result.eligible === true &&
+        typeof result.appBadgeCount === 'number' &&
+        typeof result.badgeAsOf === 'string'
+          ? { appBadgeCount: result.appBadgeCount, badgeAsOf: result.badgeAsOf }
+          : {}),
+      }),
       { headers },
     )
   } catch {

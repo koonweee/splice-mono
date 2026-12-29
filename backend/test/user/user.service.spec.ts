@@ -15,6 +15,7 @@ const defaultSettings: UserSettings = {
   neutralizationLookaroundDays: 60,
   analysisSankeyEnabled: false,
   notifications: {
+    appIconBadge: true,
     transactions: {
       newSyncedTransactions: true,
     },
@@ -701,6 +702,7 @@ describe('UserService', () => {
 
       const result = await service.updateSettings('user-uuid-123', {
         notifications: {
+          appIconBadge: true,
           transactions: {
             newSyncedTransactions: true,
           },
@@ -715,6 +717,7 @@ describe('UserService', () => {
         currency: 'EUR',
         timezone: 'America/New_York',
         notifications: {
+          appIconBadge: true,
           transactions: {
             newSyncedTransactions: true,
           },
@@ -753,6 +756,7 @@ describe('UserService', () => {
         expect.objectContaining({
           settings: expect.objectContaining({
             notifications: {
+              appIconBadge: true,
               transactions: {
                 newSyncedTransactions: true,
               },

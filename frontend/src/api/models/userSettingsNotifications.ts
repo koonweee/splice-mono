@@ -9,6 +9,7 @@ import type { UserSettingsNotificationsTransactions } from './userSettingsNotifi
 import type { UserSettingsNotificationsBankLinks } from './userSettingsNotificationsBankLinks'
 
 export type UserSettingsNotifications = {
+  appIconBadge?: boolean
   transactions?: UserSettingsNotificationsTransactions
   bankLinks?: UserSettingsNotificationsBankLinks
 }

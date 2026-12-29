@@ -9,6 +9,7 @@ import type { UpdateUserSettingsDtoNotificationsTransactions } from './updateUse
 import type { UpdateUserSettingsDtoNotificationsBankLinks } from './updateUserSettingsDtoNotificationsBankLinks'
 
 export type UpdateUserSettingsDtoNotifications = {
+  appIconBadge?: boolean
   transactions?: UpdateUserSettingsDtoNotificationsTransactions
   bankLinks?: UpdateUserSettingsDtoNotificationsBankLinks
 }

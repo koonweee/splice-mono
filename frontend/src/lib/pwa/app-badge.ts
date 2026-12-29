@@ -10,18 +10,11 @@ type BadgingNavigator = Navigator & { clearAppBadge?: () => Promise<void> }
 export async function applyNotificationSummaryBadge(
   summary: NotificationSummary,
 ): Promise<void> {
-  if (
-    !validBadgeSnapshot(
-      summary.uncategorizedTransactionCount,
-      summary.computedAt,
-    )
-  )
-    return
+  // Fall back to the legacy count for servers predating the icon preference.
+  const count = summary.appBadgeCount ?? summary.uncategorizedTransactionCount
+  if (!validBadgeSnapshot(count, summary.computedAt)) return
   const generation = getAuthGeneration()
-  await sendWorkerBadge(
-    summary.uncategorizedTransactionCount,
-    summary.computedAt,
-  )
+  await sendWorkerBadge(count, summary.computedAt)
   assertAuthGeneration(generation)
 }
 

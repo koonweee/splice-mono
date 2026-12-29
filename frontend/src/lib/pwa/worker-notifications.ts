@@ -54,7 +54,7 @@ async function verifyCurrentControlScope(): Promise<string> {
 
 async function validateCurrentEnrollment(
   enrollmentId: string,
-): Promise<boolean> {
+): Promise<{ eligible: boolean; appBadgeCount?: number; badgeAsOf?: string }> {
   try {
     const response = await fetch('/_pwa/enrollment', {
       method: 'POST',
@@ -64,16 +64,28 @@ async function validateCurrentEnrollment(
       body: JSON.stringify({ enrollmentId }),
       signal: AbortSignal.timeout(5_000),
     })
-    if (!response.ok) return false
+    if (!response.ok) return { eligible: false }
     const result: unknown = await response.json()
-    return Boolean(
-      result &&
-      typeof result === 'object' &&
-      'eligible' in result &&
-      result.eligible === true,
+    if (
+      !result ||
+      typeof result !== 'object' ||
+      !('eligible' in result) ||
+      result.eligible !== true
     )
+      return { eligible: false }
+    return {
+      eligible: true,
+      appBadgeCount:
+        'appBadgeCount' in result && typeof result.appBadgeCount === 'number'
+          ? result.appBadgeCount
+          : undefined,
+      badgeAsOf:
+        'badgeAsOf' in result && typeof result.badgeAsOf === 'string'
+          ? result.badgeAsOf
+          : undefined,
+    }
   } catch {
-    return false
+    return { eligible: false }
   }
 }
 
@@ -254,10 +266,10 @@ export async function handlePrivatePush(event: PushEvent) {
         payload.version === 2 &&
         typeof payload.enrollmentId === 'string' &&
         payload.enrollmentId === current.enrollmentId
-      if (allowed)
-        allowed = await validateCurrentEnrollment(
-          payload.enrollmentId as string,
-        )
+      const eligibility = allowed
+        ? await validateCurrentEnrollment(payload.enrollmentId as string)
+        : { eligible: false }
+      allowed = eligibility.eligible
       allowed &&= !volatileDisabled
       if (!allowed) {
         if (current.disabled || !validWorkerControlScope(current.controlScope))
@@ -288,15 +300,23 @@ export async function handlePrivatePush(event: PushEvent) {
           data: { url, enrollmentId: current.enrollmentId },
         },
       )
+      // A queued push may contain an old count or predate an opt-out.
+      // Prefer the fresh, fenced server snapshot from enrollment validation.
+      const live = validBadgeSnapshot(
+        eligibility.appBadgeCount,
+        eligibility.badgeAsOf,
+      )
+      const count = live ? eligibility.appBadgeCount : payload.badgeCount
+      const asOf = live ? eligibility.badgeAsOf : payload.badgeAsOf
       if (
-        validBadgeSnapshot(payload.badgeCount, payload.badgeAsOf) &&
-        acceptsBadgeSnapshot(current, payload.badgeAsOf as string)
+        validBadgeSnapshot(count, asOf) &&
+        acceptsBadgeSnapshot(current, asOf as string)
       ) {
         try {
-          await setBadge(payload.badgeCount)
+          await setBadge(count)
           await changeWorkerControl((state) => ({
             ...state,
-            lastBadgeAsOf: payload.badgeAsOf as string,
+            lastBadgeAsOf: asOf as string,
           }))
         } catch {
           /* A failed badge write remains retryable with the same snapshot. */
