@@ -180,6 +180,9 @@ export class UserService {
             settingsUpdate.analysisSankeyEnabled ??
             oldSettings.analysisSankeyEnabled,
           notifications: {
+            appIconBadge:
+              settingsUpdate.notifications?.appIconBadge ??
+              oldSettings.notifications.appIconBadge,
             transactions: {
               newSyncedTransactions:
                 settingsUpdate.notifications?.transactions

@@ -144,6 +144,7 @@ let meState: {
       neutralizationLookaroundDays?: number | null
       analysisSankeyEnabled?: boolean | null
       notifications?: {
+        appIconBadge?: boolean | null
         transactions?: {
           newSyncedTransactions?: boolean | null
         } | null
@@ -987,6 +988,22 @@ describe('SettingsPage', () => {
     expect(queryClientState.invalidateQueries).toHaveBeenCalled()
   })
 
+  it('defaults app icon badge on and saves an independent opt-out', async () => {
+    renderSettingsPage()
+    fireEvent.click(screen.getByRole('tab', { name: /notifications/i }))
+    const control = screen.getByRole<HTMLInputElement>('switch', {
+      name: /show app icon badge/i,
+    })
+    expect(control.checked).toBe(true)
+    fireEvent.click(control)
+    await waitFor(() => {
+      expect(mockFns.updateNotificationsMutateAsyncMock).toHaveBeenCalledWith({
+        data: { notifications: { appIconBadge: false } },
+      })
+    })
+    expect(mockFns.disableCurrentDeviceNotificationsMock).not.toHaveBeenCalled()
+    expect(queryClientState.invalidateQueries).toHaveBeenCalled()
+  })
   it('updates the new uncategorized transactions notification preference', async () => {
     meState.data = {
       settings: {

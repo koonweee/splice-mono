@@ -98,6 +98,7 @@ let release: (() => void) | undefined
 const summary = {
   unreadNotificationCount: 2,
   uncategorizedTransactionCount: 12,
+  appBadgeCount: 12,
   computedAt: '2026-09-07T12:00:00.000Z',
 }
 function mount(offlineStatusOwnedByHeader = false) {
@@ -279,16 +280,19 @@ describe('PwaLifecycle integration', () => {
     const old = {
       ...summary,
       uncategorizedTransactionCount: 99,
+      appBadgeCount: 99,
       computedAt: '2026-09-07T10:00:00.000Z',
     }
     const fresh = {
       ...summary,
       uncategorizedTransactionCount: 4,
+      appBadgeCount: 4,
       computedAt: '2026-09-07T13:00:00.000Z',
     }
     const recovered = {
       ...summary,
       uncategorizedTransactionCount: 0,
+      appBadgeCount: 0,
       computedAt: '2026-09-07T14:00:00.000Z',
     }
     client.setQueryData(['/notification/summary'], old)

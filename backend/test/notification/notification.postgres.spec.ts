@@ -345,7 +345,11 @@ postgresSuite(
           registered.enrollmentId,
           raw,
         ),
-      ).toEqual({ eligible: true });
+      ).toMatchObject({
+        eligible: true,
+        appBadgeCount: 0,
+        badgeAsOf: expect.any(String),
+      });
       expect(
         await service.getEnrollmentEligibility(
           foreignUser,
@@ -393,7 +397,11 @@ postgresSuite(
           fixture.subscription.enrollmentId,
           raw,
         ),
-      ).toEqual({ eligible: true });
+      ).toMatchObject({
+        eligible: true,
+        appBadgeCount: 0,
+        badgeAsOf: expect.any(String),
+      });
       await sessions.revokeToken(raw);
       expect(
         await service.getEnrollmentEligibility(
@@ -569,9 +577,37 @@ postgresSuite(
         badgeCount: 12,
         body: 'Push notifications are working.',
       });
-      expect(
-        (await service.getSummary(userId)).uncategorizedTransactionCount,
-      ).toBe(12);
+      const before = await service.getSummary(userId);
+      expect(before.uncategorizedTransactionCount).toBe(12);
+      expect(before.appBadgeCount).toBe(12);
+      const repo = harness.database.getRepository(UserEntity);
+      const owner = await repo.findOneByOrFail({ id: userId });
+      await repo.update(userId, {
+        settings: {
+          ...owner.settings,
+          notifications: {
+            ...owner.settings.notifications,
+            appIconBadge: false,
+          },
+        },
+      });
+      try {
+        const off = await service.getSummary(userId);
+        expect(off).toMatchObject({
+          appBadgeCount: 0,
+          uncategorizedTransactionCount: 12,
+          unreadNotificationCount: before.unreadNotificationCount,
+        });
+        const optedOut = await delivery();
+        await service.sendPushDelivery(optedOut.delivery);
+        expect(adapter.send.mock.calls[2][1]).toMatchObject({
+          badgeCount: 0,
+          body: '2 new uncategorized transactions were added',
+        });
+      } finally {
+        await repo.update(userId, { settings: owner.settings });
+      }
+      expect((await service.getSummary(userId)).appBadgeCount).toBe(12);
     });
   },
 );

@@ -49,6 +49,10 @@ export class BankLinkEntity extends OwnedEntity {
   @Column({ type: 'timestamptz', nullable: true })
   healthCheckStartedAt: Date | null;
 
+  /** Successful banking transaction cursor import, including empty batches. */
+  @Column({ type: 'timestamptz', nullable: true })
+  lastTransactionsSyncAt: Date | null;
+
   @Column({ type: 'timestamptz', nullable: true })
   archivedAt: Date | null;
 

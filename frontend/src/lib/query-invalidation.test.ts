@@ -368,6 +368,29 @@ describe('mutation reconciliation', () => {
     expect(client.getQueryState(summaryKey)?.isInvalidated).toBe(false)
   })
 
+  it('invalidates the badge summary after a badge preference change without invalidating transactions', async () => {
+    const client = createClient()
+    const user = { id: 'owner', settings: { currency: 'USD' } }
+    client.setQueryData(['/user/me'], user)
+    const summary = ['/notification/summary']
+    client.setQueryData(summary, { appBadgeCount: 12 })
+    client.setQueryData(['/transaction'], [])
+    const settings = {
+      ...user.settings,
+      notifications: { appIconBadge: false },
+    }
+    await client
+      .getMutationCache()
+      .build(client, {
+        mutationKey: ['userControllerUpdateSettings'],
+        mutationFn: () => Promise.resolve(settings),
+      })
+      .execute({ data: { notifications: { appIconBadge: false } } })
+    expect(client.getQueryData(['/user/me'])).toEqual({ ...user, settings })
+    expect(client.getQueryState(summary)?.isInvalidated).toBe(true)
+    expect(client.getQueryState(['/transaction'])?.isInvalidated).toBe(false)
+  })
+
   it('refuses to merge a delayed settings response into a replacement canonical user', async () => {
     const client = createClient()
     client.setQueryData(['/user/me'], {

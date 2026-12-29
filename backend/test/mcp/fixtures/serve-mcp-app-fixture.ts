@@ -562,6 +562,7 @@ async function main(): Promise<void> {
     }),
   };
   const accountsSurfaceService = {
+    getDataHealthNotice: async () => ({ warnings: [] }),
     getAccountsSnapshot: async () => ({
       accounts: hasPopulatedData
         ? [

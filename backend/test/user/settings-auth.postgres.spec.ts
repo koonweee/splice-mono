@@ -99,12 +99,16 @@ postgresSuite('settings and token concurrency on PostgreSQL', () => {
       service.updateSettings(user.id, {
         notifications: { bankLinks: { needsAttention: false } },
       }),
+      service.updateSettings(user.id, {
+        notifications: { appIconBadge: false },
+      }),
     ]);
     const saved = await storedUser();
     expect(saved.settings).toMatchObject({
       currency: 'EUR',
       timezone: 'Asia/Tokyo',
       notifications: {
+        appIconBadge: false,
         transactions: { newSyncedTransactions: false },
         bankLinks: { needsAttention: false },
       },

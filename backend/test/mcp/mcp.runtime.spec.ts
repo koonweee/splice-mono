@@ -86,7 +86,10 @@ async function startRuntime(
       settings: { currency: 'USD', timezone: 'America/Los_Angeles' },
     }),
   };
-  const accountsSurfaceService = { getAccountsSnapshot: jest.fn() };
+  const accountsSurfaceService = {
+    getAccountsSnapshot: jest.fn(),
+    getDataHealthNotice: jest.fn().mockResolvedValue({ warnings: [] }),
+  };
   const accountService = { updateManualBalance: jest.fn() };
   const balanceHistorySurfaceService = {
     getBalanceHistorySummary: jest.fn(),

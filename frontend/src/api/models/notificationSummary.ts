@@ -10,6 +10,8 @@ export interface NotificationSummary {
   /** @minimum 0 */
   uncategorizedTransactionCount: number
   /** @minimum 0 */
+  appBadgeCount: number
+  /** @minimum 0 */
   unreadNotificationCount: number
   computedAt: string
 }

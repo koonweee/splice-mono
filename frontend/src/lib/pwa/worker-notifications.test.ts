@@ -348,6 +348,38 @@ describe('private push enrollment and logout fences', () => {
     )
     expect(mocks.setBadge).toHaveBeenCalledWith(12)
   })
+  it('keeps push delivery enabled but clears the icon for a delayed opt-out push', async () => {
+    mocks.fetch.mockResolvedValueOnce(
+      Response.json({
+        eligible: true,
+        appBadgeCount: 0,
+        badgeAsOf: '2026-09-07T12:01:00.000Z',
+      }),
+    )
+    await push(payload())
+    expect(mocks.show).toHaveBeenCalledWith(
+      'Private bank title',
+      expect.objectContaining({ body: 'Private batch details' }),
+    )
+    expect(mocks.clearBadge).toHaveBeenCalledOnce()
+    expect(mocks.setBadge).not.toHaveBeenCalled()
+    // Old foreground and push snapshots cannot override the fresh off-state.
+    await message({
+      type: 'PWA_BADGE',
+      epoch: mocks.state.epoch,
+      count: 12,
+      computedAt: '2026-09-07T12:00:30.000Z',
+    })
+    await push(payload())
+    expect(mocks.setBadge).not.toHaveBeenCalled()
+    await message({
+      type: 'PWA_BADGE',
+      epoch: mocks.state.epoch,
+      count: 12,
+      computedAt: '2026-09-07T12:02:00.000Z',
+    })
+    expect(mocks.setBadge).toHaveBeenCalledWith(12)
+  })
   it('prevents a delayed successful validation response from crossing logout', async () => {
     let release!: (response: Response) => void
     let started!: () => void

@@ -177,6 +177,8 @@ export const NotificationSummarySchema = registerSchema(
   'NotificationSummary',
   z.object({
     uncategorizedTransactionCount: z.number().int().nonnegative(),
+    /** Icon-only count: zero when the user disables app icon badges. */
+    appBadgeCount: z.number().int().nonnegative(),
     unreadNotificationCount: z.number().int().nonnegative(),
     computedAt: z.string().datetime(),
   }),
@@ -217,7 +219,12 @@ export type NotificationInboxQuery = z.infer<
 
 export const PushEnrollmentEligibilitySchema = registerSchema(
   'PushEnrollmentEligibility',
-  z.object({ eligible: z.boolean() }),
+  z.object({
+    eligible: z.boolean(),
+    /** Returned only for a verified enrollment; legacy clients may ignore it. */
+    appBadgeCount: z.number().int().nonnegative().optional(),
+    badgeAsOf: z.string().datetime().optional(),
+  }),
 );
 export type PushEnrollmentEligibility = z.infer<
   typeof PushEnrollmentEligibilitySchema
