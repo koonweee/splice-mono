@@ -2652,7 +2652,7 @@ describe('BankLinkService', () => {
       });
     });
 
-    it('should update cursor in authentication after sync', async () => {
+    it('records successful cursor and import timestamp even for an empty batch', async () => {
       await service.syncTransactions(mockBankLink.id, mockUserId);
 
       expect(mockBankLinkRepository.save).toHaveBeenCalledWith(
@@ -2660,6 +2660,7 @@ describe('BankLinkService', () => {
           authentication: expect.objectContaining({
             nextCursor: 'cursor-mock-123',
           }),
+          lastTransactionsSyncAt: expect.any(Date),
         }),
       );
     });
@@ -2765,6 +2766,9 @@ describe('BankLinkService', () => {
             nextCursor: 'must-not-persist',
           }),
         }),
+      );
+      expect(mockBankLinkRepository.save).not.toHaveBeenCalledWith(
+        expect.objectContaining({ lastTransactionsSyncAt: expect.any(Date) }),
       );
     });
 

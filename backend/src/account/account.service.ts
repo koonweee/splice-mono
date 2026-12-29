@@ -27,6 +27,7 @@ import {
 import { MoneySign, SerializedMoneyWithSign } from '../types/MoneyWithSign';
 import { BalanceSnapshotType } from '../types/BalanceSnapshot';
 import { AccountEntity } from './account.entity';
+import type { AccountHealthEvidence } from './data-health';
 import { BalanceSnapshotEntity } from '../balance-snapshot/balance-snapshot.entity';
 import { BankLinkEntity } from '../bank-link/bank-link.entity';
 import { BANK_LINK_LIFECYCLE_TRANSACTION_LOCK_SQL } from '../bank-link/bank-link-lifecycle-lock';
@@ -379,6 +380,46 @@ export class AccountService extends OwnedCrudService<
       userId,
     );
     await snapshots.save(snapshot);
+  }
+
+  /** Data-health evidence is read from successful sync records, not row activity dates. */
+  async getDataHealthEvidence(
+    userId: string,
+    accountIds: string[],
+  ): Promise<AccountHealthEvidence[]> {
+    if (!accountIds.length) return [];
+    // All joins are explicitly user scoped; provider secrets are never selected.
+    return this.repository.query<AccountHealthEvidence[]>(
+      `
+      SELECT a.id AS "accountId",
+        balance."lastBalanceSyncAt",
+        b."lastTransactionsSyncAt",
+        holdings."lastHoldingsSyncAt",
+        investment_activity."completedAt" AS "lastInvestmentActivitySyncAt"
+      FROM account_entity a
+      LEFT JOIN bank_link_entity b ON b.id = a."bankLinkId"
+        AND b."userId" = a."userId" AND b."archivedAt" IS NULL
+      LEFT JOIN LATERAL (
+        SELECT MAX(s."updatedAt") AS "lastBalanceSyncAt"
+        FROM balance_snapshot_entity s
+        WHERE s."accountId" = a.id AND s."userId" = a."userId"
+          AND s."snapshotType" = 'SYNC'
+      ) balance ON true
+      LEFT JOIN LATERAL (
+        SELECT MAX(h."completedAt") AS "lastHoldingsSyncAt"
+        FROM holdings_snapshot_header_entity h
+        WHERE h."accountId" = a.id AND h."userId" = a."userId"
+          AND h.provider = 'plaid'
+      ) holdings ON true
+      LEFT JOIN investment_sync_state_entity investment_activity
+        ON investment_activity."bankLinkId" = b.id
+        AND investment_activity."userId" = a."userId"
+        AND investment_activity.kind = 'transactions'
+      WHERE a."userId" = $1 AND a.id = ANY($2::uuid[])
+        AND a."archivedAt" IS NULL
+      `,
+      [userId, accountIds],
+    );
   }
 
   private async getLastSyncTimes(

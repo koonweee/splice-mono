@@ -206,12 +206,33 @@ listener-specific values and remain disabled.
 
 ## Capability and safety contract
 
-The server exposes 37 tools. All return validated `structuredContent` and a
+The server exposes 38 tools. All return validated `structuredContent` and a
 JSON-equivalent text fallback.
 
 - Context, accounts, balances, and transactions: `get_user_context`,
-  `get_accounts_snapshot`, `get_balance_history`, `get_balance_change_attribution`, `list_balance_snapshots`,
+  `get_accounts_snapshot`, `get_data_health`, `get_balance_history`, `get_balance_change_attribution`, `list_balance_snapshots`,
   `list_transactions`, `search_transactions`, and `list_categories`.
+- Connection and freshness diagnostics: `get_data_health` groups active accounts
+  by institution and connection. `get_accounts_snapshot` includes the same
+  per-account evidence and warnings; material financial reads include relevant
+  current warnings when present, with identical structured/text data. A
+  healthy connection is not a guarantee of fresh data. A fresh balance records
+  a successful local SYNC snapshot, never a forward-filled row or FX change.
+  Banking transactions use the successful committed cursor timestamp, including
+  empty batches (null for pre-migration links until their next successful sync).
+  Investments use completed holdings headers (including recorded empty accounts)
+  and completed activity sync state. Provider product-update timestamps are
+  separate evidence. For webhook activity, a long gap from the local successful
+  import to a later provider update is **unknown / possible lag**, not proof a
+  quiet account missed transactions. Connection status and reauth reasons are
+  based on sanitized cached provider health, without initiating a probe.
+  Current diagnostic tolerances are 48h for a health check, 72h for Plaid
+  balance and banking updates, 120h for investment updates (weekends/holidays),
+  and 3h for hourly crypto balances. These are conservative warning policies,
+  not provider guarantees. Manual, unavailable and unsupported evidence is
+  explicit, and a failure to evaluate health returns an unknown warning rather
+  than failing a successful financial data read. Do not treat these current
+  findings as historical completeness or infer reconnection from stale data.
 - Manual balance update: `set_manual_account_balance` is a direct, idempotent
   same-day native balance record update protected by `splice:write`. It does
   not create a transaction or move money.
