@@ -17,22 +17,18 @@ postgresSuite('data health evidence and migration', () => {
     const h = await isolatedPostgres('data_health', 1794565000000);
     try {
       const db = h.database;
-      const user = await db
-        .getRepository(UserEntity)
-        .save(
-          UserEntity.fromGoogleIdentity({
-            email: randomUUID() + '@example.test',
-            googleSubject: randomUUID(),
-          }),
-        );
-      const other = await db
-        .getRepository(UserEntity)
-        .save(
-          UserEntity.fromGoogleIdentity({
-            email: randomUUID() + '@example.test',
-            googleSubject: randomUUID(),
-          }),
-        );
+      const user = await db.getRepository(UserEntity).save(
+        UserEntity.fromGoogleIdentity({
+          email: randomUUID() + '@example.test',
+          googleSubject: randomUUID(),
+        }),
+      );
+      const other = await db.getRepository(UserEntity).save(
+        UserEntity.fromGoogleIdentity({
+          email: randomUUID() + '@example.test',
+          googleSubject: randomUUID(),
+        }),
+      );
       const link = randomUUID();
       await db.query(
         `INSERT INTO bank_link_entity (id,"userId","providerName",authentication,"accountIds") VALUES ($1,$2,'plaid','{}','')`,
@@ -45,27 +41,25 @@ postgresSuite('data health evidence and migration', () => {
           [link],
         ),
       ).toEqual([{ lastTransactionsSyncAt: null }]);
-      const account = await db
-        .getRepository(AccountEntity)
-        .save(
-          AccountEntity.fromDto(
-            {
-              name: 'Fixture',
-              type: AccountType.Depository,
-              subType: AccountSubtype.Checking,
-              bankLinkId: link,
-              currentBalance: {
-                money: { amount: '100', currency: 'USD' },
-                sign: MoneySign.POSITIVE,
-              },
-              availableBalance: {
-                money: { amount: '100', currency: 'USD' },
-                sign: MoneySign.POSITIVE,
-              },
+      const account = await db.getRepository(AccountEntity).save(
+        AccountEntity.fromDto(
+          {
+            name: 'Fixture',
+            type: AccountType.Depository,
+            subType: AccountSubtype.Checking,
+            bankLinkId: link,
+            currentBalance: {
+              money: { amount: '100', currency: 'USD' },
+              sign: MoneySign.POSITIVE,
             },
-            user.id,
-          ),
-        );
+            availableBalance: {
+              money: { amount: '100', currency: 'USD' },
+              sign: MoneySign.POSITIVE,
+            },
+          },
+          user.id,
+        ),
+      );
       const balance = {
         money: { amount: '100', currency: 'USD' },
         sign: MoneySign.POSITIVE,
@@ -89,23 +83,19 @@ postgresSuite('data health evidence and migration', () => {
         snapshot.updatedAt = date;
         await db.getRepository(BalanceSnapshotEntity).save(snapshot);
       }
-      await db
-        .getRepository(HoldingsSnapshotHeaderEntity)
-        .save({
-          accountId: account.id,
-          userId: user.id,
-          provider: 'plaid',
-          snapshotDate: '2026-12-28',
-          completedAt: later,
-        });
-      await db
-        .getRepository(InvestmentSyncStateEntity)
-        .save({
-          bankLinkId: link,
-          userId: user.id,
-          kind: 'transactions',
-          completedAt: later,
-        });
+      await db.getRepository(HoldingsSnapshotHeaderEntity).save({
+        accountId: account.id,
+        userId: user.id,
+        provider: 'plaid',
+        snapshotDate: '2026-12-28',
+        completedAt: later,
+      });
+      await db.getRepository(InvestmentSyncStateEntity).save({
+        bankLinkId: link,
+        userId: user.id,
+        kind: 'transactions',
+        completedAt: later,
+      });
       const service = new AccountService(
         db.getRepository(AccountEntity),
         db.getRepository(BalanceSnapshotEntity),
