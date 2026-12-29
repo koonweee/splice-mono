@@ -159,9 +159,10 @@ export class NotificationService {
               lock: { mode: 'pessimistic_read' },
             });
           if (!subscription) return { eligible: false };
-          const [{ computedAt }] = await manager.query(
+          const timestamps: Array<{ computedAt: Date }> = await manager.query(
             'SELECT clock_timestamp() AS "computedAt"',
           );
+          const [{ computedAt }] = timestamps;
           const appBadgeCount = (await this.isAppIconBadgeEnabled(
             manager,
             userId,
